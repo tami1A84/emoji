@@ -98,3 +98,25 @@ describe('画像の置き場所（kind:10063）', () => {
     expect(serversOf(null)).toEqual([])
   })
 })
+
+describe('登録しているリアクション', () => {
+  const other = generateSecretKey()
+  const otherPk = getPublicKey(other)
+  it('リストに直接入っている絵文字を読み、外せる', async () => {
+    const { listedEmojis, withoutListedEmoji } = await import('../src/lib/nip30')
+    const list = signed({ kind: EMOJI_LIST, created_at: 5, content: '', tags: [['emoji', 'a', 'https://x.test/a.png'], ['emoji', 'b', 'https://x.test/b.png'], ['a', 'keep']] })
+    expect(listedEmojis(list).map((e) => e.shortcode)).toEqual(['a', 'b'])
+    const t = withoutListedEmoji(list, 'a', 6)
+    expect(t.tags).toEqual([['emoji', 'b', 'https://x.test/b.png'], ['a', 'keep']])
+  })
+  it('ほかの人のセットは、座標の作者と合うものだけ、リストの順で', async () => {
+    const { setsByCoord } = await import('../src/lib/nip30')
+    const theirs = finalizeEvent({ kind: EMOJI_SET, created_at: 1, content: '', tags: [['d', 'cats'], ['emoji', 'nya', 'https://x.test/n.png']] }, other)
+    const fake = signed({ kind: EMOJI_SET, created_at: 9, content: '', tags: [['d', 'cats'], ['emoji', 'evil', 'https://x.test/e.png']] })
+    const mine = signed({ kind: EMOJI_SET, created_at: 1, content: '', tags: [['d', 'dogs']] })
+    const coords = [coordOf(EMOJI_SET, otherPk, 'cats'), coordOf(EMOJI_SET, me, 'dogs')]
+    const sets = setsByCoord([fake, mine, theirs], coords)
+    expect(sets.map((s) => s.coord)).toEqual(coords)
+    expect(sets[0]!.emojis.map((e) => e.shortcode)).toEqual(['nya'])
+  })
+})

@@ -1,11 +1,11 @@
-// 絵文字のシート（pattern.emoji）。大きく見る、名前をコピー、画像をコピー、共有、削除。
+// 絵文字のシート（pattern.emoji）。大きく見る、名前をコピー、画像をコピー、共有、削除（自分のセット）・リストから外す。
 
 import { button, h } from '../lib/dom'
 import { icon } from '../lib/icons'
-import type { Emoji, EmojiSet } from '../lib/nip30'
-import { removeEmoji } from '../lib/store'
+import type { Emoji } from '../lib/nip30'
+import { removeEmoji, removeListedEmoji } from '../lib/store'
 import { confirmSheet, copyNear, errorSheet, isUserCancel, openSheet } from './common'
-import { tileImage } from './home'
+import { tileImage, type Place } from './home'
 
 /** 画像を読む（Blossom は誰でも読めるように CORS を開けている、BUD-01）。 */
 async function imageBlob(url: string): Promise<Blob> {
@@ -20,7 +20,7 @@ function extOf(type: string): string {
   return type === 'image/gif' ? 'gif' : type === 'image/webp' ? 'webp' : type === 'image/jpeg' ? 'jpg' : 'png'
 }
 
-export function openDetail(set: EmojiSet, emoji: Emoji) {
+export function openDetail(place: Place, emoji: Emoji) {
   const s = openSheet({ title: `:${emoji.shortcode}:`, class: 'detail' })
 
   const codeRow = button({ class: 'copy-row', 'aria-label': '名前をコピー' }, h('span', { class: 'mono' }, `:${emoji.shortcode}:`), icon('copy'))
@@ -54,21 +54,32 @@ export function openDetail(set: EmojiSet, emoji: Emoji) {
     }
   })
 
-  const del = button({ class: 'secondary destructive' }, icon('trash'), h('span', {}, '削除'))
-  del.addEventListener('click', async () => {
-    if (!(await confirmSheet('セットから外します。すでに使った投稿には残ります。', '削除', true))) return
-    try {
-      await removeEmoji(set, emoji.shortcode)
-      s.close()
-    } catch (e) {
-      if (!isUserCancel(e)) errorSheet('削除できませんでした。もう一度お試しください。')
-    }
-  })
+  // 自分のセットは「削除」、リストに直接入っているものは「リストから外す」。ほかの人のセットは消せない（セットごとにリアクションのスイッチで外す）
+  let del: HTMLElement | null = null
+  if (place.kind !== 'listed') {
+    const own = place.kind === 'own'
+    const label = own ? '削除' : 'リストから外す'
+    const b = button({ class: 'secondary destructive' }, icon('trash'), h('span', {}, label))
+    b.addEventListener('click', async () => {
+      const ok = own
+        ? await confirmSheet('セットから外します。すでに使った投稿には残ります。', '削除', true)
+        : await confirmSheet('リアクションの候補から外します。', '外す', true)
+      if (!ok) return
+      try {
+        if (place.kind === 'own') await removeEmoji(place.set, emoji.shortcode)
+        else await removeListedEmoji(emoji.shortcode)
+        s.close()
+      } catch (e) {
+        if (!isUserCancel(e)) errorSheet(own ? '削除できませんでした。もう一度お試しください。' : '外せませんでした。もう一度お試しください。')
+      }
+    })
+    del = b
+  }
 
   s.body.append(
     h('div', { class: 'stage detail-stage' }, tileImage(emoji, true)),
     h('div', { class: 'group' }, codeRow, copyImage, share),
-    del,
+    ...(del ? [del] : []),
   )
 }
 

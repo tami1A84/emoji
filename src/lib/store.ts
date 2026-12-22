@@ -1,4 +1,4 @@
-// 状態：自分、関係リスト、絵文字のセット、絵文字リスト、画像の置き場所。端末の保存は表示を速くするためだけ（platform.safari）。
+// 状態：自分、関係リスト、自分の絵文字のセット、絵文字リスト（登録しているほかの人のセットと絵文字）、画像の置き場所。端末の保存は表示を速くするためだけ（platform.safari）。
 
 import type { Event, EventTemplate } from 'nostr-tools'
 import { DEFAULT_SERVERS, upload } from './blossom'
@@ -9,14 +9,18 @@ import {
   EMOJI_LIST,
   EMOJI_SET,
   isValidEvent,
+  listedEmojis,
   listedSets,
   newestOf,
+  parseCoord,
   serversOf,
   SERVER_LIST,
+  setsByCoord,
   setsOf,
   withEmoji,
   withListedSet,
   withoutEmoji,
+  withoutListedEmoji,
   type Emoji,
   type EmojiSet,
 } from './nip30'
@@ -27,12 +31,16 @@ export interface State {
   read: string[]
   write: string[]
   sets: EmojiSet[]
+  /** 絵文字リストに入っている、ほかの人のセット（リストの順） */
+  listed: EmojiSet[]
+  /** 絵文字リストに直接入っている絵文字 */
+  listEmojis: Emoji[]
   list: Event | null
   servers: string[]
   loaded: boolean
 }
 
-export const state: State = { me: null, read: [], write: [], sets: [], list: null, servers: [], loaded: false }
+export const state: State = { me: null, read: [], write: [], sets: [], listed: [], listEmojis: [], list: null, servers: [], loaded: false }
 
 const listeners = new Set<() => void>()
 export function subscribe(fn: () => void) {
@@ -56,11 +64,13 @@ export const writeRelays = () => uniq([...state.write, FALLBACK]).slice(0, 10)
 // ── 端末の保存（鍵ごと） ─────────────────────
 const CACHE = (pk: string) => `emoji:cache:${pk}`
 let raw: Event[] = []
+/** ほかの人のセット。自分のものとは分けて持つ */
+let others: Event[] = []
 
 function saveCache() {
   if (!state.me) return
   try {
-    localStorage.setItem(CACHE(state.me), JSON.stringify(raw.slice(-300)))
+    localStorage.setItem(CACHE(state.me), JSON.stringify([...raw, ...others].slice(-300)))
   } catch {
     /* いっぱいなら保存しない（表示は読み直せる） */
   }
@@ -81,8 +91,9 @@ export function forget(pk: string) {
   } catch {
     /* 消せなくても次のサインインで上書きする */
   }
-  Object.assign(state, { me: null, read: [], write: [], sets: [], list: null, servers: [], loaded: false })
+  Object.assign(state, { me: null, read: [], write: [], sets: [], listed: [], listEmojis: [], list: null, servers: [], loaded: false })
   raw = []
+  others = []
 }
 
 const KINDS = [EMOJI_SET, EMOJI_LIST, SERVER_LIST, 10002]
@@ -90,15 +101,28 @@ const KINDS = [EMOJI_SET, EMOJI_LIST, SERVER_LIST, 10002]
 function absorb(events: Event[]) {
   const me = state.me
   if (!me) return
-  const seen = new Set(raw.map((e) => e.id))
-  for (const e of events) if (e.pubkey === me && KINDS.includes(e.kind) && !seen.has(e.id) && isValidEvent(e)) (raw.push(e), seen.add(e.id))
+  const seen = new Set([...raw, ...others].map((e) => e.id))
+  for (const e of events) {
+    if (seen.has(e.id) || !KINDS.includes(e.kind)) continue
+    if (e.pubkey !== me && e.kind !== EMOJI_SET) continue
+    if (!isValidEvent(e)) continue
+    seen.add(e.id)
+    ;(e.pubkey === me ? raw : others).push(e)
+  }
   // 置き換えられるものは、いちばん新しい版だけを残す
   const sets = setsOf(raw, me)
   const list = newestOf(raw, me, EMOJI_LIST)
   const servers = newestOf(raw, me, SERVER_LIST)
   const relays = newestOf(raw, me, 10002)
   raw = [...sets.map((s) => s.event), list, servers, relays].filter((e): e is Event => !!e)
+  // リストに入っているほかの人のセット。一度読んだものは、リストから外しても画面にいる間は残す（戻せるように）
+  const coords = [...listedSets(list)].filter((c) => parseCoord(c)?.pubkey !== me)
+  const known = new Set(state.listed.map((s) => s.coord))
+  const listed = setsByCoord(others, [...coords, ...[...known].filter((c) => !coords.includes(c))])
+  others = listed.map((s) => s.event)
   state.sets = sets
+  state.listed = listed
+  state.listEmojis = listedEmojis(list)
   state.list = list
   state.servers = serversOf(servers)
   if (relays) Object.assign(state, relayList(relays))
@@ -111,6 +135,8 @@ let lastLoad = 0
 export function start(pk: string) {
   state.me = pk
   raw = []
+  others = []
+  state.listed = []
   absorb(loadCache(pk))
 }
 
@@ -122,9 +148,26 @@ export async function load() {
   if (state.me !== me) return
   absorb(await query(readRelays(), { kinds: [EMOJI_SET, EMOJI_LIST, SERVER_LIST], authors: [me], limit: 200 }, 6000))
   if (state.me !== me) return
+  await loadListed()
+  if (state.me !== me) return
   state.loaded = true
   saveCache()
   emit()
+}
+
+/** 絵文字リストに入っているほかの人のセットを、作者ごとにまとめて読む。 */
+async function loadListed() {
+  const me = state.me!
+  const byAuthor = new Map<string, string[]>()
+  for (const c of [...listedSets(state.list)].slice(0, 100)) {
+    const p = parseCoord(c)
+    if (!p || p.pubkey === me) continue
+    byAuthor.set(p.pubkey, [...(byAuthor.get(p.pubkey) ?? []), p.d])
+  }
+  if (!byAuthor.size) return
+  const relays = uniq([...readRelays(), ...AGGREGATORS.slice(0, 2)])
+  const got = await Promise.all([...byAuthor].map(([author, ds]) => query(relays, { kinds: [EMOJI_SET], authors: [author], '#d': ds }, 5000)))
+  absorb(got.flat())
 }
 
 /** 1分たって戻ってきたら読み直す。 */
@@ -196,6 +239,13 @@ export async function addEmoji(png: Uint8Array, shortcode: string, onStep?: (s: 
 export async function removeEmoji(set: EmojiSet, shortcode: string) {
   const prev = (await latest({ kinds: [EMOJI_SET], '#d': [set.d] })) ?? set.event
   await signAndSend(withoutEmoji(prev, shortcode))
+}
+
+/** 絵文字リストに直接入っている絵文字を外す。 */
+export async function removeListedEmoji(shortcode: string) {
+  const prev = (await latest({ kinds: [EMOJI_LIST] })) ?? state.list
+  if (!prev) throw new Error('no list')
+  await signAndSend(withoutListedEmoji(prev, shortcode))
 }
 
 export async function setListed(set: EmojiSet, on: boolean) {
