@@ -1,4 +1,4 @@
-// 絵文字の画像をつくる（flow.make）。入れたもの（ジェン文字、写真、文字）を、透明の地の正方形の PNG にする。
+// 絵文字の画像をつくる（flow.make）。入れたもの（写真、文字）を、透明の地の正方形の PNG にする。
 // 画像は端末の中で描くだけ。送るのは「追加」を押したとき（blossom.ts）。
 
 /** 書き出す大きさ。どのクライアントでもくっきり見え、軽い（オーナーに確かめるまでの初期値）。 */
@@ -71,22 +71,6 @@ export async function pictureFrom(blob: Blob, alt = ''): Promise<Picture> {
   if (!blob.type.startsWith('image/')) throw new Error('not an image')
   const bitmap = await createImageBitmap(blob)
   return measure(bitmap, bitmap.width, bitmap.height, alt)
-}
-
-/** ページの中の <img>（貼り付けたジェン文字）を読む。読み込みを待ってから。 */
-export async function pictureFromElement(img: HTMLImageElement): Promise<Picture> {
-  // 代わりの PNG（img の src）を先に。読めなければ、表示されている絵をそのまま描く
-  try {
-    if (img.src && /^(data|blob):/.test(img.src)) {
-      const blob = await (await fetch(img.src)).blob()
-      if (blob.type.startsWith('image/')) return await pictureFrom(blob, img.alt)
-    }
-  } catch {
-    /* 下へ */
-  }
-  await img.decode().catch(() => {})
-  if (!img.naturalWidth) throw new Error('not decoded')
-  return measure(img, img.naturalWidth, img.naturalHeight, img.alt)
 }
 
 function measure(bitmap: CanvasImageSource, width: number, height: number, alt: string): Picture {

@@ -1,5 +1,5 @@
 ---
-for: HTMLのhead、マニフェスト、アプリアイコン、ビューポート、入力欄、ジェン文字と画像の受け取り、キャンバス、クリップボード、共有、スイッチ、ストレージ、オフライン、View Transitions、配信の設定。
+for: HTMLのhead、マニフェスト、アプリアイコン、ビューポート、入力欄、画像の受け取り、キャンバス、クリップボード、共有、スイッチ、ストレージ、オフライン、View Transitions、配信の設定。
 materials:
   - .ghost/materials/app-icon-source.jpg
   - index.html
@@ -12,11 +12,10 @@ materials:
 
 ## Usage
 
-前提は **iOS 18以降のSafariで、ホーム画面に追加したWebアプリ**（ジェン文字は iOS 18.2以降と Apple Intelligence が要る）。
+前提は **iOS 18以降のSafariで、ホーム画面に追加したWebアプリ**。
 絵をつくる力は端末にある。このアプリは、Safari がすでに持っている入口から絵を受け取り、整えて送るだけにする：
 
-- **ジェン文字**：編集できる欄（`contenteditable`）に、絵文字キーボードからジェン文字を入れると、Safari は画像として入れる。その `<img>` を読む。
-- **被写体をコピー**：写真の被写体を長押ししてコピーし、貼り付けると、透明の地の画像が届く（`paste` の `clipboardData.files`）。
+- **被写体をコピー**：写真の被写体を長押しして「コピー」し、「貼り付け」を押すと、透明の地の画像が届く（`navigator.clipboard.read()`。Safari が押したところに「ペースト」を出して確かめる）。
 - **写真**：`<input type="file" accept="image/*">`（写真ライブラリ、カメラ、ファイル）。
 - **文字**：`--font-rounded`（SF Rounded とヒラギノ丸ゴ）をキャンバスに描く。
 
@@ -35,8 +34,7 @@ materials:
 
 ### 絵の受け取りと書き出し
 
-- ジェン文字の欄は `contenteditable="true"`。`<img>` が入ったら、`src` の PNG（`data:`・`blob:`）を読み、読めなければ表示している絵をキャンバスに描く。読んだら欄を空にする。
-- 貼り付けは画像のファイルだけを受け取り、HTML は入れない（`paste` で `preventDefault()`）。
+- 貼り付けは画像だけを受け取り、HTML は入れない（`clipboard.read()` の `image/*`、`paste` の `clipboardData.files`）。
 - 台の上は `touch-action: none` と Pointer Events。1本指で動かす、2本指で大きさ、2回押すと元に戻す。
 - 書き出しは `canvas.toBlob('image/png')`、256×256、透明の地のまま（`flow.make`）。
 - キャンバスは `devicePixelRatio`（3まで）に合わせて描き、にじませない。
@@ -70,4 +68,4 @@ materials:
 - `user-scalable=no` や `maximum-scale` を使わない。
 - `alert`・`confirm`・`prompt` を使わない。代わりにシート。
 - 外のサイトのフォント、計測のスクリプトを読み込まない。
-- 貼り付けた HTML を、そのままページに残さない。代わりに、画像のファイルだけを受け取る。
+- 貼り付けた HTML を、ページに入れない。代わりに、画像だけを受け取る。

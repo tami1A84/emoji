@@ -683,7 +683,7 @@ body[data-screen='home'] #app {
 }
 .segments {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: var(--gap-xs);
   padding: var(--gap-xs);
   border-radius: var(--radius-control);
@@ -712,26 +712,14 @@ body[data-screen='home'] #app {
   display: grid;
   gap: var(--gap-md);
 }
+.panel-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-sm);
+}
 .maker-panel > .field {
   border-radius: var(--radius-control);
   background: var(--fill-quiet);
-}
-.genmoji-field {
-  display: flex;
-  align-items: center;
-  font-size: max(1rem, var(--input-text-min));
-  -webkit-user-modify: read-write;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.genmoji-field:empty::before {
-  content: attr(data-placeholder);
-  color: var(--label-tertiary);
-  pointer-events: none;
-}
-.genmoji-field:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 var(--focus-width) var(--focus-ring);
 }
 .swatches {
   display: flex;

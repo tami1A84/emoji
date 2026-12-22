@@ -1,6 +1,6 @@
 ---
 name: own-artwork
-description: 公開する画像は、ジェン文字・自分の写真・自分で打った文字だけで、OSの絵文字の字形を描いていない。
+description: 公開する画像は、自分の写真と自分で打った文字だけで、OSの絵文字の字形を描いていない。
 severity: high
 references:
   - flow.make

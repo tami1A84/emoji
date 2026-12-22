@@ -1,4 +1,4 @@
-// つくる画面（pattern.maker）。空色の台に、ジェン文字・写真・文字のどれかを載せ、名前を付けて「追加」。
+// つくる画面（pattern.maker）。空色の台に、写真か文字を載せ、名前を付けて「追加」。
 // 台の上では、指で動かす・ピンチで大きさを変える・2回押すと元に戻す。
 
 import { button, h, replaceChildren } from '../lib/dom'
@@ -9,7 +9,6 @@ import {
   exportPng,
   letteringText,
   pictureFrom,
-  pictureFromElement,
   START_VIEW,
   type Source,
   type View,
@@ -18,10 +17,9 @@ import { isShortcode, toShortcode, type Emoji } from '../lib/nip30'
 import { addEmoji, hasShortcode } from '../lib/store'
 import { isUserCancel, openSheet } from './common'
 
-type Mode = 'genmoji' | 'photo' | 'text'
+type Mode = 'photo' | 'text'
 
 const MODES: { id: Mode; label: string; icon: string }[] = [
-  { id: 'genmoji', label: 'ジェン文字', icon: 'sparkle' },
   { id: 'photo', label: '写真', icon: 'photo' },
   { id: 'text', label: '文字', icon: 'text' },
 ]
@@ -48,7 +46,7 @@ const TEXT = {
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 export function openMaker(onAdded: (emoji: Emoji) => void) {
-  let mode: Mode = 'genmoji'
+  let mode: Mode = 'photo'
   let picture: Source | null = null
   let textColor = CLAY[0]!.token
   let view: View = { ...START_VIEW }
@@ -77,22 +75,6 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
   const segments = h('div', { class: 'segments', role: 'radiogroup', 'aria-label': '入れ方' })
   const panel = h('div', { class: 'maker-panel' })
 
-  // ジェン文字：絵文字キーボードから入れる。貼り付けた画像も受け取る
-  const editor = h('div', {
-    class: 'field genmoji-field',
-    contenteditable: 'true',
-    role: 'textbox',
-    'aria-label': 'ジェン文字',
-    'data-placeholder': 'ジェン文字や画像を入れる',
-    autocapitalize: 'off',
-    spellcheck: 'false',
-  })
-  editor.addEventListener('paste', (e) => {
-    e.preventDefault()
-    void takeClipboard(e.clipboardData)
-  })
-  editor.addEventListener('input', () => void takeFromEditor())
-
   // 写真：写真ライブラリ、カメラ、ファイル
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true }) as HTMLInputElement
   file.addEventListener('change', () => {
@@ -101,6 +83,21 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
     if (f) void take(pictureFrom(f))
   })
   const pick = button({ class: 'secondary', onclick: () => file.click() }, icon('photo'), h('span', {}, '写真を選ぶ'))
+  // 貼り付け：写真の被写体を長押しして「コピー」したもの（透明の地）。Safari は押したところに「ペースト」を出して確かめる
+  const paste = button({ class: 'secondary' }, icon('paste'), h('span', {}, '貼り付け'))
+  paste.addEventListener('click', async () => {
+    error.textContent = ''
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'))
+        if (type) return void (await take(item.getType(type).then((b) => pictureFrom(b))))
+      }
+      error.textContent = TEXT.notImage
+    } catch (e) {
+      if (!isUserCancel(e)) error.textContent = TEXT.notImage
+    }
+  })
+  const photoRow = h('div', { class: 'panel-row' }, pick, paste)
 
   // 文字：6文字まで、丸い太字で
   const letters = h('input', {
@@ -143,11 +140,11 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
   function showMode(m: Mode) {
     mode = m
     for (const b of segments.children) b.setAttribute('aria-checked', String(b.getAttribute('data-mode') === m))
-    if (m === 'genmoji') replaceChildren(panel, editor)
-    else if (m === 'photo') replaceChildren(panel, pick, file)
+    if (m === 'photo') replaceChildren(panel, photoRow, file)
     else replaceChildren(panel, letters, swatches)
-    // 文字から離れたら、文字の絵は消す。ほかの2つは、入れた絵を残す
-    if (m !== 'text' && picture?.kind === 'text') picture = null
+    // 入れ方を替えたら、もう一方の絵は消す
+    if (m === 'photo' && picture?.kind === 'text') picture = null
+    if (m === 'text' && picture?.kind === 'image') picture = null
     if (m === 'text') letters.dispatchEvent(new Event('input'))
     error.textContent = ''
     paint()
@@ -205,7 +202,6 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
       picture = await p
       view = { ...START_VIEW }
       error.textContent = ''
-      if (!nameTouched && picture.kind === 'image') suggestName(picture.alt)
     } catch {
       error.textContent = TEXT.notImage
     }
@@ -215,25 +211,11 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
   async function takeClipboard(data: DataTransfer | null) {
     const f = [...(data?.files ?? [])].find((x) => x.type.startsWith('image/'))
     if (f) return void (await take(pictureFrom(f)))
-    // ファイルがなく HTML だけのとき（ジェン文字を HTML で渡すアプリ）は、埋め込みの画像だけを読む。HTML はページに入れない
-    const html = data?.getData('text/html')
-    if (!html) return
-    const src = [...new DOMParser().parseFromString(html, 'text/html').images]
-      .map((img) => ({ src: img.getAttribute('src') ?? '', alt: img.getAttribute('alt') ?? '' }))
-      .find((x) => /^data:image\//.test(x.src))
-    if (src) await take(fetch(src.src).then((r) => r.blob()).then((b) => pictureFrom(b, src.alt)))
   }
 
-  async function takeFromEditor() {
-    const img = editor.querySelector('img')
-    if (img) await take(pictureFromElement(img))
-    // 入った文字や画像は台に移したので、欄は空にする（画像だけを受け取る欄）
-    if (img || !editor.textContent?.trim()) replaceChildren(editor)
-  }
-
-  // どの入れ方でも、貼り付けた画像は受け取る（名前と文字の欄を除く）
+  // 貼り付けた画像（写真の「被写体をコピー」など）とドロップした画像は、どちらの入れ方でも受け取る
   s.dialog.addEventListener('paste', (e) => {
-    if (e.target === name || e.target === letters || e.target === editor) return
+    if (e.target === name || e.target === letters) return
     const files = [...(e.clipboardData?.files ?? [])]
     if (!files.some((f) => f.type.startsWith('image/'))) return
     e.preventDefault()
@@ -349,11 +331,10 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
   )
   stage.addEventListener('click', () => {
     if (picture) return
-    if (mode === 'genmoji') editor.focus()
-    else if (mode === 'photo') file.click()
+    if (mode === 'photo') file.click()
     else letters.focus()
   })
-  showMode('genmoji')
+  showMode('photo')
   const ro = new ResizeObserver(() => paint())
   ro.observe(stage)
   void s.closed.then(() => ro.disconnect())
