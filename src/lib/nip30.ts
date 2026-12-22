@@ -125,6 +125,38 @@ export function newestOf(events: Event[], pubkey: string, kind: number): Event |
   return best
 }
 
+/** kind:10030 に直接入っている絵文字（同じ名前は最初のもの）。 */
+export function listedEmojis(list: Event | null): Emoji[] {
+  const seen = new Set<string>()
+  const out: Emoji[] = []
+  for (const t of list?.tags ?? []) {
+    const em = emojiOf(t)
+    if (em && !seen.has(em.shortcode)) (seen.add(em.shortcode), out.push(em))
+  }
+  return out
+}
+
+export function parseCoord(coord: string): { kind: number; pubkey: string; d: string } | null {
+  const m = /^(\d+):([0-9a-f]{64}):(.*)$/.exec(coord)
+  return m ? { kind: Number(m[1]), pubkey: m[2]!, d: m[3]! } : null
+}
+
+/** 座標ごとに、いちばん新しいセット（作者は問わない。作者と座標が合うものだけ）。 */
+export function setsByCoord(events: Event[], coords: Iterable<string>): EmojiSet[] {
+  const want = new Set(coords)
+  const best = new Map<string, Event>()
+  for (const e of events) {
+    if (e.kind !== EMOJI_SET) continue
+    const d = tagValue(e.tags, 'd')
+    if (d === undefined) continue
+    const c = coordOf(EMOJI_SET, e.pubkey, d)
+    if (!want.has(c)) continue
+    const prev = best.get(c)
+    if (!prev || newer(e, prev)) best.set(c, e)
+  }
+  return [...want].map((c) => best.get(c)).filter((e): e is Event => !!e).map(parseSet).filter((s): s is EmojiSet => !!s)
+}
+
 /** kind:10030 に入っているセットの座標。 */
 export function listedSets(list: Event | null): Set<string> {
   return new Set((list?.tags ?? []).filter((t) => t[0] === 'a' && t[1]?.startsWith(`${EMOJI_SET}:`)).map((t) => t[1]!))
@@ -166,6 +198,12 @@ export function withListedSet(prev: Event | null, coord: string, on: boolean, cr
   const tags = (prev?.tags ?? []).filter((t) => !(t[0] === 'a' && t[1] === coord)).map((t) => [...t])
   if (on) tags.push(['a', coord])
   return { kind: EMOJI_LIST, created_at: bump(prev, created_at), content: prev?.content ?? '', tags }
+}
+
+/** kind:10030 から、直接入っている絵文字を外す。ほかのタグは残す。 */
+export function withoutListedEmoji(prev: Event, shortcode: string, created_at = now()): EventTemplate {
+  const tags = prev.tags.filter((t) => !(t[0] === 'emoji' && t[1] === shortcode)).map((t) => [...t])
+  return { kind: EMOJI_LIST, created_at: bump(prev, created_at), content: prev.content, tags }
 }
 
 /** 置き換えられるイベントは、前の版より新しい時刻にする（同じ秒に2回押しても置き換わるように）。 */
