@@ -1,0 +1,25 @@
+# AGENTS.md
+
+「絵文字」は、自分の絵文字をつくって、Nostr のカスタム絵文字（NIP-30）とリアクションに使う、
+iPhone の Safari（ホーム画面 Web アプリ）向けの Web アプリです。ジェン文字・写真・文字から、空色の台の上で絵文字をつくります。
+@twig の家族のアプリです（https://github.com/tami1A84/-twig）。
+
+## デザインとブランド
+
+UI、コピー、鍵・署名・公開する書き込み・画像の置き場所を作る前に、必ず ghost のガイドを読んでください。
+
+```sh
+npx @design-intelligence/ghost gather "<これからやること>"
+npx @design-intelligence/ghost pull <当てはまるID…>
+```
+
+- トークンの出どころは `.ghost/materials/tokens.css` だけです。色・角丸・余白・時間を直接書かないでください。
+- アプリアイコンの元の絵は `.ghost/materials/app-icon-source.jpg` です。描き直さず、`python3 scripts/build-icons.py` で書き出してください。
+- 変更したら `npx @design-intelligence/ghost validate` と
+  `npx @design-intelligence/ghost review --base "$(git merge-base origin/main HEAD)"` を実行してください。
+- 説明文は置きません。エラーと、つくる画面の「絵文字は公開されます。」と、削除の確認のときだけ1文出します。
+- 署名して公開するのは「追加」「削除」「リアクション」の切り替えからだけです。自動で公開しません。
+- 画像は端末のキャンバスでつくるだけです。OS の絵文字の字形を描いて公開しないでください（`flow.make`）。
+- @twig の家族で共通にする部品と決まりは `.ghost/foundation.family.md`（家族のアプリと同じ文）にあります。
+  共通部品のコピー（`src/lib/keys.ts`・`src/lib/dom.ts`・`src/lib/keyboard.ts`・`src/lib/relays.ts`・`src/ui/signin.ts`・`src/ui/common.ts`・`src/ui/menu.ts`）を直すときは、同じ部品を持つアプリのコピーも同じに直してください。
+- ガイドに書かれていない、鍵・署名・公開する書き込みの種類と公開先・画像の置き場所・新しい画面に関わる判断は、実装する前に人間に確認してください。

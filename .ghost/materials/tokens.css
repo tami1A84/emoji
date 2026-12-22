@@ -1,0 +1,167 @@
+/* 「絵文字」デザイントークン。スタイルはこのカスタムプロパティだけで書く。
+   色・角丸・余白・時間を直接書かない。値を変えるときはこのファイルだけを編集する。
+   ライト／ダークは prefers-color-scheme で自動的に切り替わる。
+   色の考え方は foundation.color。地は白と黒、色はアイコンの空色の板と黄色の顔を役割にだけ使う。 */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── 色：地と面 ───────────────────────────── */
+  --bg: #FFFFFF;                /* すべての画面の地 */
+  --surface: #F3F5F6;           /* シートの中のグループの面 */
+  --surface-pressed: #E6EAEC;   /* 押している行 */
+  --fill-quiet: #EEF1F3;        /* 控えめなボタンの面 */
+  --scrim: rgba(20, 26, 34, 0.24);
+
+  /* ── 色：空色の板。アイコンの粘土の四角。絵文字が載る台だけ ── */
+  --stage: #CFE4EC;             /* 絵文字の台（一覧のます、つくる画面の台） */
+  --stage-pressed: #B9D6E2;
+  --stage-strong: #A9CDDC;      /* 選んでいる台の縁 */
+
+  /* ── 色：文字 ─────────────────────────── */
+  --label: #1E2632;             /* アイコンの目の墨 */
+  --label-secondary: #5E6875;   /* 白の上で5.8:1 */
+  --label-tertiary: #A3ABB4;    /* プレースホルダー。情報は載せない */
+  --label-on-tint: #1E2632;     /* 黄色の上の墨。9.6:1 */
+
+  /* ── 色：線 ───────────────────────────── */
+  --separator: rgba(30, 38, 50, 0.14);
+
+  /* ── 色：黄色。アイコンの顔。「つくる」「追加」だけ ── */
+  --tint: #EBC24C;              /* 主ボタンの面。文字は --label-on-tint */
+  --tint-pressed: #D9AB2F;
+  --tint-disabled: #E4E7EA;
+  --action: #1E2632;            /* テキストのボタンの文字。黄色は文字にしない（白の上で読めない） */
+  --focus-ring: #1E2632;
+  --destructive: #C2453A;       /* アイコンのハートを濃くした赤。白の上で5.1:1 */
+
+  /* ── アバターの代わり（写真がないとき）。灰色だけ ── */
+  --avatar-fallback-bg: #8B939C;
+  --avatar-fallback-fg: #FFFFFF;
+
+  /* ── 「文字」でつくる絵文字の色。アイコンの粘土から。画像に焼き込むので、ダークでも変えない ── */
+  --clay-yellow: #EBC24C;
+  --clay-sky: #77A9BE;
+  --clay-heart: #E57466;
+  --clay-cheek: #EB9C93;
+  --clay-ink: #2A3445;
+  --clay-outline: #FFFFFF;      /* 文字の縁。どの地に置いても読めるように */
+
+  /* ── ガラス：浮いて操作するもの（上部のボタンと下の「つくる」）だけ ── */
+  --glass-fill: rgba(255, 255, 255, 0.68);
+  --glass-filter: blur(20px) saturate(180%);
+  --glass-fallback: #F3F5F6;
+  --glass-shadow: 0 0 0 0.5px rgba(30, 38, 50, 0.12), 0 4px 16px rgba(30, 38, 50, 0.10);
+
+  /* ── 文字。基準サイズはDynamic Type（-apple-system-body）に従う ── */
+  --font-ui: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+  --font-rounded: ui-rounded, "Hiragino Maru Gothic ProN", system-ui, -apple-system, sans-serif; /* 「文字」の絵文字 */
+  --text-title: 600 1.0625rem/1.3 var(--font-ui);        /* シートの見出し */
+  --text-large: 700 2.125rem/1.15 var(--font-ui);        /* 一覧の「絵文字」 */
+  --text-headline: 600 1rem/1.3 var(--font-ui);          /* ボタン、セットの名前 */
+  --text-body: 400 1rem/1.45 var(--font-ui);             /* 入力欄 */
+  --text-label: 400 0.8125rem/1.35 var(--font-ui);       /* 補足、絵文字の名前 */
+  --text-segment: 500 0.875rem/1.2 var(--font-ui);       /* 「ジェン文字」「写真」「文字」 */
+  --text-mono: 400 0.875rem/1.4 var(--font-mono);        /* npub、:名前: */
+  --text-welcome: 700 2.125rem/1.2 var(--font-ui);       /* 初回の画面のアプリ名（家族で共通） */
+  --input-text-min: 16px;       /* 入力欄の文字の下限（Safariに拡大させない） */
+
+  /* ── 余白は5段 ───────────────────────────── */
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 12px;
+  --gap-lg: 16px;
+  --gap-xl: 24px;
+  --inset-page: 16px;
+
+  /* ── 角丸 ─────────────────────────────── */
+  --radius-control: 9999px;     /* 押せるもの：円、カプセル */
+  --radius-surface: 22px;       /* シート、グループの面 */
+  --radius-row: 12px;           /* メニューの行 */
+  --radius-stage: 28%;          /* 空色の台。アイコンの粘土の四角と同じ丸み */
+  --radius-app-icon: 22%;       /* 初回の画面のアプリアイコン（家族で共通） */
+
+  /* ── サイズ ───────────────────────────── */
+  --hit-min: 44px;
+  --glass-size: 44px;
+  --dock: 52px;                 /* 下に浮かぶ「つくる」の高さ */
+  --tile-min: 4.75rem;          /* 一覧のますの最小の幅 */
+  --stage-size: min(64vw, 17rem); /* つくる画面の台 */
+  --emoji-inline: 1.25em;       /* 文の中の絵文字 */
+  --emoji-chip: 1.5rem;         /* リアクションの絵文字 */
+  --icon: 22px;
+  --icon-stroke: 1.75;
+  --icon-welcome: 112px;        /* 初回の画面のアプリアイコン（家族で共通） */
+  --swatch: 32px;               /* 「文字」の色の丸 */
+  --focus-width: 2px;
+  --hairline: 0.5px;
+  --knob-inset: 2px;
+  --knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  --content-max: 40rem;
+
+  /* ── 押したとき ───────────────────────────── */
+  --press-scale: 0.94;
+
+  /* ── モーション ───────────────────────────── */
+  --dur-fast: 120ms;
+  --dur-normal: 240ms;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ── セーフエリア ─────────────────────────── */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1B1D20;
+    --surface-pressed: #26292D;
+    --fill-quiet: #222528;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --stage: #23363F;
+    --stage-pressed: #2C4450;
+    --stage-strong: #3E5E6C;
+    --label: #F4F6F7;
+    --label-secondary: #A1A9B2;
+    --label-tertiary: #5C636B;
+    --label-on-tint: #1E2632;
+    --separator: rgba(244, 246, 247, 0.14);
+    --tint: #F0CA58;
+    --tint-pressed: #F5D77E;
+    --tint-disabled: #2C2F33;
+    --action: #F4F6F7;
+    --focus-ring: #F0CA58;
+    --destructive: #FF7B6E;
+    --avatar-fallback-bg: #5C636B;
+    --glass-fill: rgba(40, 43, 47, 0.62);
+    --glass-fallback: #1B1D20;
+    --glass-shadow: 0 0 0 0.5px rgba(244, 246, 247, 0.12), 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --separator: rgba(30, 38, 50, 0.45);
+    --stage-strong: var(--label);
+    --glass-fill: var(--glass-fallback);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-fill: var(--glass-fallback);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-normal: var(--dur-fast);
+    --press-scale: 1;
+  }
+}
