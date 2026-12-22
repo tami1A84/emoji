@@ -1,0 +1,205 @@
+// 状態：自分、関係リスト、絵文字のセット、絵文字リスト、画像の置き場所。端末の保存は表示を速くするためだけ（platform.safari）。
+
+import type { Event, EventTemplate } from 'nostr-tools'
+import { DEFAULT_SERVERS, upload } from './blossom'
+import { sign } from './keys'
+import {
+  APP_SET_D,
+  coordOf,
+  EMOJI_LIST,
+  EMOJI_SET,
+  isValidEvent,
+  listedSets,
+  newestOf,
+  serversOf,
+  SERVER_LIST,
+  setsOf,
+  withEmoji,
+  withListedSet,
+  withoutEmoji,
+  type Emoji,
+  type EmojiSet,
+} from './nip30'
+import { AGGREGATORS, FALLBACK, publish, query, relayList } from './relays'
+
+export interface State {
+  me: string | null
+  read: string[]
+  write: string[]
+  sets: EmojiSet[]
+  list: Event | null
+  servers: string[]
+  loaded: boolean
+}
+
+export const state: State = { me: null, read: [], write: [], sets: [], list: null, servers: [], loaded: false }
+
+const listeners = new Set<() => void>()
+export function subscribe(fn: () => void) {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+let queued = false
+function emit() {
+  if (queued) return
+  queued = true
+  queueMicrotask(() => {
+    queued = false
+    for (const fn of listeners) fn()
+  })
+}
+
+const uniq = (xs: string[]) => [...new Set(xs)]
+export const readRelays = () => uniq([...state.write, ...state.read, FALLBACK]).slice(0, 12)
+export const writeRelays = () => uniq([...state.write, FALLBACK]).slice(0, 10)
+
+// ── 端末の保存（鍵ごと） ─────────────────────
+const CACHE = (pk: string) => `emoji:cache:${pk}`
+let raw: Event[] = []
+
+function saveCache() {
+  if (!state.me) return
+  try {
+    localStorage.setItem(CACHE(state.me), JSON.stringify(raw.slice(-300)))
+  } catch {
+    /* いっぱいなら保存しない（表示は読み直せる） */
+  }
+}
+
+function loadCache(pk: string): Event[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CACHE(pk)) ?? '[]')
+    return Array.isArray(v) ? v.filter(isValidEvent) : []
+  } catch {
+    return []
+  }
+}
+
+export function forget(pk: string) {
+  try {
+    localStorage.removeItem(CACHE(pk))
+  } catch {
+    /* 消せなくても次のサインインで上書きする */
+  }
+  Object.assign(state, { me: null, read: [], write: [], sets: [], list: null, servers: [], loaded: false })
+  raw = []
+}
+
+const KINDS = [EMOJI_SET, EMOJI_LIST, SERVER_LIST, 10002]
+
+function absorb(events: Event[]) {
+  const me = state.me
+  if (!me) return
+  const seen = new Set(raw.map((e) => e.id))
+  for (const e of events) if (e.pubkey === me && KINDS.includes(e.kind) && !seen.has(e.id) && isValidEvent(e)) (raw.push(e), seen.add(e.id))
+  // 置き換えられるものは、いちばん新しい版だけを残す
+  const sets = setsOf(raw, me)
+  const list = newestOf(raw, me, EMOJI_LIST)
+  const servers = newestOf(raw, me, SERVER_LIST)
+  const relays = newestOf(raw, me, 10002)
+  raw = [...sets.map((s) => s.event), list, servers, relays].filter((e): e is Event => !!e)
+  state.sets = sets
+  state.list = list
+  state.servers = serversOf(servers)
+  if (relays) Object.assign(state, relayList(relays))
+  emit()
+}
+
+// ── 読む ─────────────────────────────
+let lastLoad = 0
+
+export function start(pk: string) {
+  state.me = pk
+  raw = []
+  absorb(loadCache(pk))
+}
+
+export async function load() {
+  const me = state.me
+  if (!me) return
+  lastLoad = Date.now()
+  absorb(await query(AGGREGATORS, { kinds: [10002], authors: [me] }, 4000))
+  if (state.me !== me) return
+  absorb(await query(readRelays(), { kinds: [EMOJI_SET, EMOJI_LIST, SERVER_LIST], authors: [me], limit: 200 }, 6000))
+  if (state.me !== me) return
+  state.loaded = true
+  saveCache()
+  emit()
+}
+
+/** 1分たって戻ってきたら読み直す。 */
+export function refreshIfStale() {
+  if (state.me && Date.now() - lastLoad > 60_000) void load()
+}
+
+// ── 並べる ─────────────────────────────
+
+export const appSetCoord = () => (state.me ? coordOf(EMOJI_SET, state.me, APP_SET_D) : '')
+
+/** リアクションに出ているか（kind:10030 にセットが入っているか）。 */
+export function isListed(coord: string): boolean {
+  return listedSets(state.list).has(coord)
+}
+
+export function allEmojis(): Emoji[] {
+  return state.sets.flatMap((s) => s.emojis)
+}
+
+export function hasShortcode(code: string, d = APP_SET_D): boolean {
+  return !!state.sets.find((s) => s.d === d)?.emojis.some((e) => e.shortcode === code)
+}
+
+// ── 書く（人が押したときだけ） ──────────────────
+
+async function signAndSend(template: EventTemplate): Promise<Event> {
+  const ev = await sign(template)
+  const ok = await publish(writeRelays(), ev)
+  if (!ok.length) throw new Error('not delivered')
+  absorb([ev])
+  saveCache()
+  return ev
+}
+
+/** 書く直前に、最新の版を読み直す（foundation.family）。 */
+async function latest(filter: { kinds: number[]; '#d'?: string[] }): Promise<Event | null> {
+  const me = state.me!
+  absorb(await query(readRelays(), { ...filter, authors: [me] }, 4000))
+  const kind = filter.kinds[0]!
+  if (kind === EMOJI_SET) return state.sets.find((s) => s.d === filter['#d']?.[0])?.event ?? null
+  return newestOf(raw, me, kind)
+}
+
+export type AddStep = 'upload' | 'save'
+
+/** 絵文字を追加する：画像を送り、このアプリのセットに足し、リアクションに出ていなければ出す。 */
+export async function addEmoji(png: Uint8Array, shortcode: string, onStep?: (s: AddStep) => void): Promise<Emoji> {
+  if (!state.me) throw new Error('no key')
+  onStep?.('upload')
+  const servers = uniq([...state.servers, ...DEFAULT_SERVERS])
+  const { url } = await upload(png, 'image/png', servers, sign)
+  onStep?.('save')
+  const prev = await latest({ kinds: [EMOJI_SET], '#d': [APP_SET_D] })
+  const emoji = { shortcode, url }
+  await signAndSend(withEmoji(prev, APP_SET_D, emoji))
+  const coord = appSetCoord()
+  if (!isListed(coord)) {
+    try {
+      const list = await latest({ kinds: [EMOJI_LIST] })
+      if (!listedSets(list).has(coord)) await signAndSend(withListedSet(list, coord, true))
+    } catch {
+      /* セットには入っている。リアクションの切り替えは、あとから押せる */
+    }
+  }
+  return emoji
+}
+
+export async function removeEmoji(set: EmojiSet, shortcode: string) {
+  const prev = (await latest({ kinds: [EMOJI_SET], '#d': [set.d] })) ?? set.event
+  await signAndSend(withoutEmoji(prev, shortcode))
+}
+
+export async function setListed(set: EmojiSet, on: boolean) {
+  const list = await latest({ kinds: [EMOJI_LIST] })
+  if (listedSets(list).has(set.coord) === on) return
+  await signAndSend(withListedSet(list, set.coord, on))
+}
