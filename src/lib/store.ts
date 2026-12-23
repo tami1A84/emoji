@@ -179,9 +179,16 @@ export function refreshIfStale() {
 
 export const appSetCoord = () => (state.me ? coordOf(EMOJI_SET, state.me, APP_SET_D) : '')
 
-/** リアクションに出ているか（kind:10030 にセットが入っているか）。 */
+/** 切り替えている途中のスイッチ（座標 → 押した側）。届くまでは押した側で見せる。 */
+const switching = new Map<string, boolean>()
+
+/** リアクションに出ているか（kind:10030 にセットが入っているか）。切り替えの途中は押した側。 */
 export function isListed(coord: string): boolean {
-  return listedSets(state.list).has(coord)
+  return switching.get(coord) ?? listedSets(state.list).has(coord)
+}
+
+export function isSwitching(coord: string): boolean {
+  return switching.has(coord)
 }
 
 export function allEmojis(): Emoji[] {
@@ -248,8 +255,20 @@ export async function removeListedEmoji(shortcode: string) {
   await signAndSend(withoutListedEmoji(prev, shortcode))
 }
 
+/**
+ * 「リアクション」のスイッチ。書く前に最新のリストを読み直す（その読み込みで一覧が描き直されても、
+ * スイッチは押した側のまま）。届いたら、届いたリストで見せる。届かなければ元に戻る。
+ */
 export async function setListed(set: EmojiSet, on: boolean) {
-  const list = await latest({ kinds: [EMOJI_LIST] })
-  if (listedSets(list).has(set.coord) === on) return
-  await signAndSend(withListedSet(list, set.coord, on))
+  if (switching.has(set.coord)) return
+  switching.set(set.coord, on)
+  emit()
+  try {
+    const list = await latest({ kinds: [EMOJI_LIST] })
+    if (listedSets(list).has(set.coord) === on) return
+    await signAndSend(withListedSet(list, set.coord, on))
+  } finally {
+    switching.delete(set.coord)
+    emit()
+  }
 }
