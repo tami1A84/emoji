@@ -3,7 +3,7 @@
 import { button, h } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { APP_SET_D, type Emoji, type EmojiSet } from '../lib/nip30'
-import { isListed, isSwitching, setListed, state } from '../lib/store'
+import { isShown, isSwitching, setListed, state } from '../lib/store'
 import { errorSheet, isUserCancel } from './common'
 
 /** 絵文字がどこから来たか。消せるのは自分のセットと、リストに直接入っているものだけ。 */
@@ -31,7 +31,7 @@ export function tileImage(emoji: Emoji, eager = false): HTMLImageElement {
 function reactionSwitch(set: EmojiSet): HTMLElement {
   const sw = h('input', { type: 'checkbox', switch: true, class: 'switch', 'aria-label': `${set.title}をリアクションに出す` }) as HTMLInputElement
   // 見せる状態は store が持つ（切り替えの途中は押した側、届いたら届いたリスト）。一覧が描き直されても戻らない
-  sw.checked = isListed(set.coord)
+  sw.checked = isShown(set)
   sw.disabled = isSwitching(set.coord)
   sw.addEventListener('change', async () => {
     try {

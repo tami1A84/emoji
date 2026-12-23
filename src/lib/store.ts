@@ -188,6 +188,18 @@ export function isListed(coord: string): boolean {
   return switching.get(coord) ?? listedSets(state.list).has(coord)
 }
 
+/**
+ * スイッチに見せる状態：セットがリストに入っているか、セットの絵文字がリストに直接入っているか。
+ * どちらかがあれば、ほかのアプリのリアクションの候補に出ているので、オンに見せる（切れば両方外れる）。
+ */
+export function isShown(set: EmojiSet): boolean {
+  const pending = switching.get(set.coord)
+  if (pending !== undefined) return pending
+  if (listedSets(state.list).has(set.coord)) return true
+  const names = new Set(set.emojis.map((e) => e.shortcode))
+  return listedEmojis(state.list).some((e) => names.has(e.shortcode))
+}
+
 export function isSwitching(coord: string): boolean {
   return switching.has(coord)
 }
@@ -289,8 +301,11 @@ export async function setListed(set: EmojiSet, on: boolean) {
   switching.set(set.coord, on)
   emit()
   try {
+    // 切るときは、同じ名前でリストに直接入っている絵文字も外す（両方に入っていると、ほかのアプリの候補に残るため）
+    const names = new Set(set.emojis.map((e) => e.shortcode))
+    const copies = (prev: Event | null) => listedEmojis(prev).some((e) => names.has(e.shortcode))
     await signThenSend({ kinds: [EMOJI_LIST] }, state.list, (prev) =>
-      listedSets(prev).has(set.coord) === on ? null : withListedSet(prev, set.coord, on),
+      listedSets(prev).has(set.coord) === on && (on || !copies(prev)) ? null : withListedSet(prev, set.coord, on, undefined, names),
     )
   } finally {
     switching.delete(set.coord)
