@@ -8,16 +8,17 @@ const sk = generateSecretKey()
 const me = getPublicKey(sk)
 const relayEvents: Event[] = []
 let release: () => void = () => {}
+const log: string[] = []
 
 vi.mock('../src/lib/keys', () => ({
-  sign: async (t: Parameters<typeof finalizeEvent>[0]) => finalizeEvent(t, sk),
+  sign: async (t: Parameters<typeof finalizeEvent>[0]) => (log.push('sign'), finalizeEvent(t, sk)),
   currentPubkey: () => me,
 }))
 vi.mock('../src/lib/relays', () => ({
   AGGREGATORS: ['wss://a'],
   FALLBACK: 'wss://f',
   relayList: () => ({ read: [], write: [] }),
-  query: async () => [...relayEvents],
+  query: async () => (log.push('query'), [...relayEvents]),
   // 届くのを、テストが release() を呼ぶまで待たせる
   publish: (_r: string[], e: Event) =>
     new Promise<string[]>((r) => {
@@ -57,5 +58,23 @@ describe('リアクションのスイッチ', () => {
     expect(draw().checked).toBe(false)
     expect(draw().disabled).toBe(false)
     expect(store.isListed(coord)).toBe(false)
+  })
+
+  it('押したらまず署名する（Face ID が押した操作から遅れて断られないように）。新しい版が届いていれば当て直す', async () => {
+    const coord = coordOf(EMOJI_SET, me, APP_SET_D)
+    const other = `${EMOJI_SET}:${'1'.repeat(64)}:x`
+    // ほかの端末で、リストに別のセットが足されていた（手元より新しい）
+    relayEvents.push(finalizeEvent({ kind: EMOJI_LIST, created_at: Math.floor(Date.now() / 1000) + 5, content: '', tags: [['a', other]] }, sk))
+    log.length = 0
+    // 手元ではオフ → オンにする
+    const done = store.setListed(store.state.sets[0]!, true)
+    await tick()
+    await tick()
+    release()
+    await done
+    expect(log[0]).toBe('sign')
+    const list = store.state.list!
+    expect(list.tags).toContainEqual(['a', other])
+    expect(list.tags).toContainEqual(['a', coord])
   })
 })

@@ -11,6 +11,7 @@ import {
   isValidEvent,
   listedEmojis,
   listedSets,
+  newer,
   newestOf,
   parseCoord,
   serversOf,
@@ -219,6 +220,30 @@ async function latest(filter: { kinds: number[]; '#d'?: string[] }): Promise<Eve
   return newestOf(raw, me, kind)
 }
 
+type Filter = { kinds: number[]; '#d'?: string[] }
+
+/**
+ * 押した操作のすぐあとに署名して送る。Face ID（パスキー）は、押した操作から時間がたつと Safari に断られるので、
+ * 最新の読み直し（リレーの返事を数秒待つ）より先に、手元の版で署名する。読み直して手元より新しい版があれば、
+ * その版に当て直してもう一度署名する（鍵は60秒覚えているので、Face ID は出ない）。build が null を返したら送らない。
+ */
+async function signThenSend(filter: Filter, base: Event | null, build: (prev: Event | null) => EventTemplate | null): Promise<Event | null> {
+  const first = build(base)
+  if (!first) return null
+  let ev = await sign(first)
+  const fresh = await latest(filter)
+  if (fresh && fresh.id !== base?.id && (!base || newer(fresh, base))) {
+    const again = build(fresh)
+    if (!again) return null
+    ev = await sign(again)
+  }
+  const ok = await publish(writeRelays(), ev)
+  if (!ok.length) throw new Error('not delivered')
+  absorb([ev])
+  saveCache()
+  return ev
+}
+
 export type AddStep = 'upload' | 'save'
 
 /** 絵文字を追加する：画像を送り、このアプリのセットに足し、リアクションに出ていなければ出す。 */
@@ -244,29 +269,29 @@ export async function addEmoji(png: Uint8Array, shortcode: string, onStep?: (s: 
 }
 
 export async function removeEmoji(set: EmojiSet, shortcode: string) {
-  const prev = (await latest({ kinds: [EMOJI_SET], '#d': [set.d] })) ?? set.event
-  await signAndSend(withoutEmoji(prev, shortcode))
+  const base = state.sets.find((s) => s.d === set.d)?.event ?? set.event
+  await signThenSend({ kinds: [EMOJI_SET], '#d': [set.d] }, base, (prev) => withoutEmoji(prev ?? base, shortcode))
 }
 
 /** 絵文字リストに直接入っている絵文字を外す。 */
 export async function removeListedEmoji(shortcode: string) {
-  const prev = (await latest({ kinds: [EMOJI_LIST] })) ?? state.list
-  if (!prev) throw new Error('no list')
-  await signAndSend(withoutListedEmoji(prev, shortcode))
+  const base = state.list
+  if (!base) throw new Error('no list')
+  await signThenSend({ kinds: [EMOJI_LIST] }, base, (prev) => withoutListedEmoji(prev ?? base, shortcode))
 }
 
 /**
- * 「リアクション」のスイッチ。書く前に最新のリストを読み直す（その読み込みで一覧が描き直されても、
- * スイッチは押した側のまま）。届いたら、届いたリストで見せる。届かなければ元に戻る。
+ * 「リアクション」のスイッチ。押したらすぐ署名し、最新のリストに当て直して送る（signThenSend）。
+ * 読み直しで一覧が描き直されても、スイッチは押した側のまま。届いたら、届いたリストで見せる。届かなければ元に戻る。
  */
 export async function setListed(set: EmojiSet, on: boolean) {
   if (switching.has(set.coord)) return
   switching.set(set.coord, on)
   emit()
   try {
-    const list = await latest({ kinds: [EMOJI_LIST] })
-    if (listedSets(list).has(set.coord) === on) return
-    await signAndSend(withListedSet(list, set.coord, on))
+    await signThenSend({ kinds: [EMOJI_LIST] }, state.list, (prev) =>
+      listedSets(prev).has(set.coord) === on ? null : withListedSet(prev, set.coord, on),
+    )
   } finally {
     switching.delete(set.coord)
     emit()
