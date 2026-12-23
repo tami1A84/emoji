@@ -19,6 +19,7 @@ import {
   setsByCoord,
   setsOf,
   withEmoji,
+  withListedEmoji,
   withListedSet,
   withoutEmoji,
   withoutListedEmoji,
@@ -204,6 +205,14 @@ export function isSwitching(coord: string): boolean {
   return switching.has(coord)
 }
 
+/** もう入っている絵文字か（自分のセット、リアクションに出ているセット、リストに直接入っているもの。名前と画像が同じもの）。 */
+export function isAdded(emoji: Emoji): boolean {
+  const same = (e: Emoji) => e.shortcode === emoji.shortcode && e.url === emoji.url
+  if (state.listEmojis.some(same) || state.sets.some((s) => s.emojis.some(same))) return true
+  const on = listedSets(state.list)
+  return state.listed.some((s) => on.has(s.coord) && s.emojis.some(same))
+}
+
 export function allEmojis(): Emoji[] {
   return state.sets.flatMap((s) => s.emojis)
 }
@@ -311,4 +320,19 @@ export async function setListed(set: EmojiSet, on: boolean) {
     switching.delete(set.coord)
     emit()
   }
+}
+
+/**
+ * ほかの人のセットを追加する：リストに入れ（リアクションのスイッチと同じ流れ）、一覧に並べる。
+ * 切るときは一覧のスイッチで外す（PR #5, #6 の動きのまま）。
+ */
+export async function addSet(set: EmojiSet) {
+  await setListed(set, true)
+  absorb([set.event])
+  saveCache()
+}
+
+/** 絵文字を1つ、リストに直接入れる。同じ名前で画像が違うものがあれば 'duplicate shortcode'。 */
+export async function addListedEmoji(emoji: Emoji) {
+  await signThenSend({ kinds: [EMOJI_LIST] }, state.list, (prev) => withListedEmoji(prev, emoji))
 }

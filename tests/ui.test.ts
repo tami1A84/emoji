@@ -20,7 +20,7 @@ describe('一覧', () => {
     state.listEmojis = []
   })
   it('空のときは見出しだけ', () => {
-    const el = homeScreen({ open: () => {}, make: () => {}, menu: () => {} })
+    const el = homeScreen({ open: () => {}, make: () => {}, find: () => {}, menu: () => {} })
     expect(el.querySelector('.large-title')!.textContent).toBe('絵文字')
     expect(el.querySelectorAll('.set').length).toBe(0)
   })
@@ -28,7 +28,7 @@ describe('一覧', () => {
     const e = finalizeEvent({ kind: EMOJI_SET, created_at: 1, content: '', tags: [['d', APP_SET_D], ['emoji', 'hi', 'https://x.test/hi.png']] }, sk)
     state.sets = [parseSet(e)!]
     const opened: string[] = []
-    const el = homeScreen({ open: (_s, em) => opened.push(em.shortcode), make: () => {}, menu: () => {} })
+    const el = homeScreen({ open: (_s, em) => opened.push(em.shortcode), make: () => {}, find: () => {}, menu: () => {} })
     expect(el.querySelector('.set-head h2')!.textContent).toBe('自分の絵文字')
     expect(el.querySelector('.tile-name')!.textContent).toBe('hi')
     expect(el.querySelector('.stage img')!.getAttribute('referrerpolicy')).toBe('no-referrer')
@@ -42,7 +42,7 @@ describe('一覧', () => {
     state.listed = [parseSet(theirs)!]
     state.listEmojis = [{ shortcode: 'wave', url: 'https://x.test/w.png' }]
     const places: string[] = []
-    const el = homeScreen({ open: (p) => places.push(p.kind), make: () => {}, menu: () => {} })
+    const el = homeScreen({ open: (p) => places.push(p.kind), make: () => {}, find: () => {}, menu: () => {} })
     expect([...el.querySelectorAll('.set-head h2')].map((x) => x.textContent)).toEqual(['ねこ', '登録した絵文字'])
     expect(el.querySelectorAll('.set')[1]!.querySelector('input')).toBeNull()
     for (const t of el.querySelectorAll<HTMLButtonElement>('.tile')) t.click()

@@ -44,7 +44,7 @@ describe('リアクションのスイッチ', () => {
     )
     store.start(me)
     await store.load()
-    const draw = () => homeScreen({ open: () => {}, make: () => {}, menu: () => {} }).querySelector<HTMLInputElement>('input[type=checkbox]')!
+    const draw = () => homeScreen({ open: () => {}, make: () => {}, find: () => {}, menu: () => {} }).querySelector<HTMLInputElement>('input[type=checkbox]')!
     expect(draw().checked).toBe(true)
 
     const done = store.setListed(store.state.sets[0]!, false)
