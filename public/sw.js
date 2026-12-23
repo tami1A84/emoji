@@ -1,7 +1,7 @@
 // 骨組み（HTML、CSS、JS、アイコン）をキャッシュする（platform.safari）。
 // 骨組みを変えたら CACHE の番号を上げる。リレーとの通信（WebSocket）と、外の画像（絵文字の画像）には触らない。
-const CACHE = 'emoji-shell-v1'
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png']
+const CACHE = 'emoji-shell-v2'
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/art-512.png', '/icons/apple-touch-icon.png']
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))

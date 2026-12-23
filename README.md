@@ -25,7 +25,7 @@ python3 scripts/build-icons.py  # アイコンを書き出し直す（Pillow が
 - `src/lib/store.ts` — 状態、読み込み、追加・削除・リアクションの切り替え。
 - `src/lib/keys.ts` — Nosskey（パスキー）。署名はすべて `NosskeyManager` を通す。
 - `src/ui/` — 一覧、つくる画面、絵文字のシート、初回の画面。
-- `public/icons/` — `.ghost/materials/app-icon-source.jpg` から書き出したアイコン。
+- `public/icons/` — `.ghost/materials/app-icon-square.jpg`・`app-icon-maskable.jpg` から `python3 scripts/build-icons.py` で書き出したアイコン（`art-*.png` はアプリの中で見せる元の絵）。
 
 ## ライセンス
 
