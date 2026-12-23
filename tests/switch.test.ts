@@ -77,4 +77,21 @@ describe('リアクションのスイッチ', () => {
     expect(list.tags).toContainEqual(['a', other])
     expect(list.tags).toContainEqual(['a', coord])
   })
+
+  it('セットが外れていても、セットの絵文字がリストに直接残っていればオンに見せ、切ると消える', async () => {
+    const set = store.state.sets[0]!
+    const coord = set.coord
+    // セットの a はないが、同じ名前（a）の絵文字がリストに直接入っている
+    relayEvents.push(finalizeEvent({ kind: EMOJI_LIST, created_at: Math.floor(Date.now() / 1000) + 20, content: '', tags: [['emoji', 'a', 'https://x.test/a.png']] }, sk))
+    await store.load()
+    expect(store.isListed(coord)).toBe(false)
+    expect(store.isShown(set)).toBe(true)
+    const done = store.setListed(set, false)
+    await tick()
+    await tick()
+    release()
+    await done
+    expect(store.isShown(set)).toBe(false)
+    expect(store.state.list!.tags.some((t) => t[0] === 'emoji' && t[1] === 'a')).toBe(false)
+  })
 })

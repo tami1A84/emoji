@@ -120,3 +120,19 @@ describe('登録しているリアクション', () => {
     expect(sets[0]!.emojis.map((e) => e.shortcode)).toEqual(['nya'])
   })
 })
+
+describe('セットを切るとき', () => {
+  it('同じ名前でリストに直接入っている絵文字も外す。入れるときは触らない', () => {
+    const coord = coordOf(EMOJI_SET, me, APP_SET_D)
+    const prev = signed({
+      kind: EMOJI_LIST,
+      created_at: 1,
+      content: '',
+      tags: [['a', coord], ['emoji', 'nullnull', 'https://x.test/n.png'], ['emoji', 'other', 'https://x.test/o.png']],
+    })
+    const off = withListedSet(prev, coord, false, 2, ['nullnull'])
+    expect(off.tags).toEqual([['emoji', 'other', 'https://x.test/o.png']])
+    const on = withListedSet(signed(off), coord, true, 3, ['other'])
+    expect(on.tags).toEqual([['emoji', 'other', 'https://x.test/o.png'], ['a', coord]])
+  })
+})

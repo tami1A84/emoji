@@ -193,9 +193,17 @@ export function withoutEmoji(prev: Event, shortcode: string, created_at = now())
   return { kind: EMOJI_SET, created_at: bump(prev, created_at), content: prev.content, tags }
 }
 
-/** kind:10030 にセットを入れる・外す。ほかのタグ（ほかの人のセット、絵文字）は残す。 */
-export function withListedSet(prev: Event | null, coord: string, on: boolean, created_at = now()): EventTemplate {
-  const tags = (prev?.tags ?? []).filter((t) => !(t[0] === 'a' && t[1] === coord)).map((t) => [...t])
+/**
+ * kind:10030 にセットを入れる・外す。ほかのタグ（ほかの人のセット、絵文字）は残す。
+ * 外すときに drop を渡すと、そのセットと同じ名前でリストに直接入っている絵文字も外す
+ * （セットとリストの両方に入っていると、セットを外してもリアクションの候補に残るため）。
+ */
+export function withListedSet(prev: Event | null, coord: string, on: boolean, created_at = now(), drop: Iterable<string> = []): EventTemplate {
+  const names = on ? new Set<string>() : new Set(drop)
+  const tags = (prev?.tags ?? [])
+    .filter((t) => !(t[0] === 'a' && t[1] === coord))
+    .filter((t) => !(t[0] === 'emoji' && t[1] !== undefined && names.has(t[1])))
+    .map((t) => [...t])
   if (on) tags.push(['a', coord])
   return { kind: EMOJI_LIST, created_at: bump(prev, created_at), content: prev?.content ?? '', tags }
 }
