@@ -208,6 +208,19 @@ export function withListedSet(prev: Event | null, coord: string, on: boolean, cr
   return { kind: EMOJI_LIST, created_at: bump(prev, created_at), content: prev?.content ?? '', tags }
 }
 
+/**
+ * kind:10030 に絵文字を直接入れる。ほかのタグは残す。同じ名前・同じ画像がもう入っていれば null（送らない）。
+ * 同じ名前で画像が違うものがあれば入れない（呼ぶ側で「同じ名前の絵文字があります。」）。
+ */
+export function withListedEmoji(prev: Event | null, emoji: Emoji, created_at = now()): EventTemplate | null {
+  const same = (prev?.tags ?? []).filter((t) => t[0] === 'emoji' && t[1] === emoji.shortcode)
+  if (same.some((t) => t[2] === emoji.url)) return null
+  if (same.length) throw new Error('duplicate shortcode')
+  const tags = (prev?.tags ?? []).map((t) => [...t])
+  tags.push(['emoji', emoji.shortcode, emoji.url])
+  return { kind: EMOJI_LIST, created_at: bump(prev, created_at), content: prev?.content ?? '', tags }
+}
+
 /** kind:10030 から、直接入っている絵文字を外す。ほかのタグは残す。 */
 export function withoutListedEmoji(prev: Event, shortcode: string, created_at = now()): EventTemplate {
   const tags = prev.tags.filter((t) => !(t[0] === 'emoji' && t[1] === shortcode)).map((t) => [...t])

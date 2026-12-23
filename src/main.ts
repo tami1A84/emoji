@@ -9,6 +9,7 @@ import { forget, load, refreshIfStale, start, state, subscribe } from './lib/sto
 import { confirmSheet, copyNear, errorSheet, homeScreenNotice, transition } from './ui/common'
 import { openDetail } from './ui/detail'
 import { homeScreen, makeDock } from './ui/home'
+import { openFind } from './ui/find'
 import { openMaker } from './ui/maker'
 import { openMenu } from './ui/menu'
 import { signinScreen } from './ui/signin'
@@ -23,7 +24,7 @@ function render() {
   const y = window.scrollY
   replaceChildren(
     app,
-    homeScreen({ open: openDetail, make, menu }),
+    homeScreen({ open: openDetail, make, find: openFind, menu }),
     homeScreenNotice(),
     makeDock(make),
   )

@@ -22,9 +22,10 @@ python3 scripts/build-icons.py  # アイコンを書き出し直す（Pillow が
 - `src/lib/nip30.ts` — 絵文字（NIP-30）、セット（kind:30030）、絵文字リスト（kind:10030）、置き場所のリスト（kind:10063）の読み書き。
 - `src/lib/blossom.ts` — 画像の置き場所（Blossom）へ送る。許可（kind:24242）は置き場所と画像を1つに絞る。
 - `src/lib/image.ts` — 受け取った絵の余白を除き、台に収め、256×256 の PNG にする。文字の絵文字。
-- `src/lib/store.ts` — 状態、読み込み、追加・削除・リアクションの切り替え。
+- `src/lib/store.ts` — 状態、読み込み、追加・削除・リアクションの切り替え、ほかの人の絵文字の追加。
+- `src/lib/discover.ts` — ほかの人の絵文字をさがす：フォローしている人のセット、貼り付けたリンク（セット・投稿・人）の先。
 - `src/lib/keys.ts` — Nosskey（パスキー）。署名はすべて `NosskeyManager` を通す。
-- `src/ui/` — 一覧、つくる画面、絵文字のシート、初回の画面。
+- `src/ui/` — 一覧、つくる画面、さがすシート、絵文字のシート、初回の画面。
 - `public/icons/` — `.ghost/materials/app-icon-square.jpg`・`app-icon-maskable.jpg` から `python3 scripts/build-icons.py` で書き出したアイコン（`art-*.png` はアプリの中で見せる元の絵）。
 
 ## ライセンス

@@ -1,4 +1,4 @@
-// 一覧の画面（pattern.home）。自分のセット、登録しているほかの人のセット、リストの絵文字を、空色の台に並べる。下に「つくる」。
+// 一覧の画面（pattern.home）。自分のセット、登録しているほかの人のセット、リストの絵文字を、空色の台に並べる。上に「さがす」、下に「つくる」。
 
 import { button, h } from '../lib/dom'
 import { icon } from '../lib/icons'
@@ -12,6 +12,7 @@ export type Place = { kind: 'own'; set: EmojiSet } | { kind: 'listed'; set: Emoj
 export interface HomeHandlers {
   open: (place: Place, emoji: Emoji) => void
   make: () => void
+  find: () => void
   menu: (anchor: HTMLElement) => void
 }
 
@@ -69,6 +70,7 @@ function section(title: string, emojis: Emoji[], place: Place, handlers: HomeHan
 export function homeScreen(handlers: HomeHandlers): HTMLElement {
   const more = button({ class: 'glass-button', 'aria-label': 'その他' }, icon('more'))
   more.addEventListener('click', () => handlers.menu(more))
+  const find = button({ class: 'glass-button', 'aria-label': 'さがす', onclick: handlers.find }, icon('search'))
   const sections: HTMLElement[] = []
   for (const s of state.sets.filter((x) => x.emojis.length))
     sections.push(section(s.d === APP_SET_D ? '自分の絵文字' : s.title, s.emojis, { kind: 'own', set: s }, handlers, !sections.length, reactionSwitch(s)))
@@ -78,7 +80,7 @@ export function homeScreen(handlers: HomeHandlers): HTMLElement {
   return h(
     'main',
     { class: 'home' },
-    h('header', { class: 'topbar' }, h('span'), h('span'), h('div', { class: 'topbar-right' }, more)),
+    h('header', { class: 'topbar' }, h('span'), h('span'), h('div', { class: 'topbar-right' }, find, more)),
     h('h1', { class: 'large-title' }, '絵文字'),
     sections,
   )

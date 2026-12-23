@@ -1,12 +1,12 @@
 ---
-for: 一覧の画面（起動したときの画面）。大きな見出し、自分のセットと登録しているリアクションのます目、「リアクション」のスイッチ、下の「つくる」、上部の「その他」。
+for: 一覧の画面（起動したときの画面）。大きな見出し、自分のセットと登録しているリアクションのます目、「リアクション」のスイッチ、下の「つくる」、上部の「さがす」「その他」。
 materials:
   - src/ui/home.ts
 ---
 
 ## Rules
 
-- 上部の右に丸いガラスの「その他」。メニューは「Nostr IDをコピー」、区切り、「バックアップを保存」「サインアウト」（確認のシート）。
+- 上部の右に丸いガラスの「さがす」（虫めがね、`pattern.find`）と「その他」。メニューは「Nostr IDをコピー」、区切り、「バックアップを保存」「サインアウト」（確認のシート）。
 - 大きな見出し「絵文字」。
 - 絵文字の入っているものを、この順で並べる（オーナーの依頼、2026-12-22：自分でつくったものだけでなく、登録しているカスタムリアクションも）：
   1. 自分のセット。「自分の絵文字」を先に、ほかは新しい順。
@@ -23,7 +23,7 @@ materials:
 
 ```html
 <main class="home">
-  <header class="topbar"><span></span><span></span><div class="topbar-right"><button class="glass-button">…</button></div></header>
+  <header class="topbar"><span></span><span></span><div class="topbar-right"><button class="glass-button" aria-label="さがす">⌕</button><button class="glass-button">…</button></div></header>
   <h1 class="large-title">絵文字</h1>
   <section class="set">
     <div class="set-head"><h2>自分の絵文字</h2><label class="reaction-toggle">リアクション <input type="checkbox" switch></label></div>

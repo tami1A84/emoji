@@ -777,3 +777,43 @@ body[data-screen='home'] #app {
   width: calc(var(--icon) - var(--gap-xs));
   height: calc(var(--icon) - var(--gap-xs));
 }
+
+/* ── さがす（pattern.find） ───────────────── */
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  border-radius: var(--radius-control);
+  background: var(--fill-quiet);
+}
+.find-bar .field {
+  flex: 1;
+  min-width: 0;
+}
+.find-results {
+  display: grid;
+  min-height: calc(var(--hit-min) * 2);
+}
+.find-results .footnote {
+  padding: var(--gap-lg) 0;
+}
+.set-title {
+  display: grid;
+  min-width: 0;
+}
+.set-author {
+  font: var(--text-label);
+  color: var(--label-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-author:empty {
+  display: none;
+}
+.add-set {
+  flex: none;
+}
+.add-set:disabled {
+  color: var(--label-secondary);
+}
