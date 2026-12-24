@@ -26,13 +26,13 @@ function render() {
     app,
     homeScreen({ open: openDetail, make, find: openFind, menu }),
     homeScreenNotice(),
-    makeDock(make),
+    makeDock(() => make()),
   )
   window.scrollTo(0, y)
 }
 
-function make() {
-  openMaker(() => transition(() => render()))
+function make(d?: string) {
+  openMaker(() => transition(() => render()), d)
 }
 
 function menu(anchor: HTMLElement) {

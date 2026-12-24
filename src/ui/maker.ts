@@ -14,7 +14,8 @@ import {
   type View,
 } from '../lib/image'
 import { isShortcode, toShortcode, type Emoji } from '../lib/nip30'
-import { addEmoji, hasShortcode } from '../lib/store'
+import { APP_SET_D } from '../lib/nip30'
+import { addEmoji, hasShortcode, ownSets } from '../lib/store'
 import { isUserCancel, openSheet } from './common'
 
 type Mode = 'photo' | 'text'
@@ -45,13 +46,15 @@ const TEXT = {
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-export function openMaker(onAdded: (emoji: Emoji) => void) {
+export function openMaker(onAdded: (emoji: Emoji) => void, startSet = APP_SET_D) {
   let mode: Mode = 'photo'
   let picture: Source | null = null
   let textColor = CLAY[0]!.token
   let view: View = { ...START_VIEW }
   let nameTouched = false
   let busy = false
+  const sets = ownSets()
+  let target = sets.some((x) => x.d === startSet) ? startSet : APP_SET_D
 
   const cancel = button({ class: 'text-button' }, 'キャンセル')
   const add = button({ class: 'text-button strong', disabled: true }, '追加')
@@ -179,6 +182,18 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
     if (v !== name.value) name.value = v
     update()
   })
+  // 入れるセット：自分のセットが2つ以上あるときだけ選べる（Safari の選ぶ画面を使う）
+  const setSelect = h(
+    'select',
+    { class: 'set-select', 'aria-label': 'セット' },
+    sets.map((x) => h('option', { value: x.d, selected: x.d === target }, x.title)),
+  ) as HTMLSelectElement
+  setSelect.value = target
+  setSelect.addEventListener('change', () => {
+    target = setSelect.value
+    update()
+  })
+  const setRow = sets.length > 1 ? h('label', { class: 'row set-row' }, h('span', {}, 'セット'), setSelect) : null
   const nameRow = h('label', { class: 'row name-row' }, h('span', { class: 'colon', 'aria-hidden': 'true' }, ':'), name, h('span', { class: 'colon', 'aria-hidden': 'true' }, ':'))
   const error = h('p', { class: 'sheet-error', role: 'alert' })
   const note = h('p', { class: 'footnote', role: 'status' }, TEXT.public)
@@ -190,7 +205,7 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
 
   function update() {
     const code = name.value
-    const dup = isShortcode(code) && hasShortcode(code)
+    const dup = isShortcode(code) && hasShortcode(code, target)
     if (dup) error.textContent = TEXT.duplicate
     else if (error.textContent === TEXT.duplicate) error.textContent = ''
     add.disabled = busy || !picture || !isShortcode(code) || dup
@@ -301,6 +316,7 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
   add.addEventListener('click', async () => {
     if (!picture || add.disabled) return
     busy = true
+    setSelect.disabled = true
     update()
     error.textContent = ''
     let step: 'upload' | 'save' = 'upload'
@@ -309,13 +325,14 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
       const emoji = await addEmoji(png, name.value, (st) => {
         step = st
         note.textContent = st === 'upload' ? TEXT.uploading : TEXT.saving
-      })
+      }, target)
       s.close()
       onAdded(emoji)
     } catch (e) {
       if (!isUserCancel(e)) error.textContent = step === 'upload' ? TEXT.upload : TEXT.save
     } finally {
       busy = false
+      setSelect.disabled = false
       note.textContent = TEXT.public
       update()
     }
@@ -325,7 +342,7 @@ export function openMaker(onAdded: (emoji: Emoji) => void) {
     h('div', { class: 'maker-top' }, stage, preview),
     segments,
     panel,
-    h('div', { class: 'group' }, nameRow),
+    h('div', { class: 'group' }, ...(setRow ? [setRow] : []), nameRow),
     error,
     note,
   )

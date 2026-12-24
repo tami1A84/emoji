@@ -267,16 +267,22 @@ async function signThenSend(filter: Filter, base: Event | null, build: (prev: Ev
 
 export type AddStep = 'upload' | 'save'
 
-/** 絵文字を追加する：画像を送り、このアプリのセットに足し、リアクションに出ていなければ出す。 */
-export async function addEmoji(png: Uint8Array, shortcode: string, onStep?: (s: AddStep) => void): Promise<Emoji> {
+/**
+ * 絵文字を追加する：画像を送り、選んだ自分のセット（初めは「自分の絵文字」）に足す。
+ * 「自分の絵文字」のときだけ、リアクションに出ていなければ出す（ほかのセットはスイッチのまま）。
+ */
+export async function addEmoji(png: Uint8Array, shortcode: string, onStep?: (s: AddStep) => void, d = APP_SET_D): Promise<Emoji> {
   if (!state.me) throw new Error('no key')
   onStep?.('upload')
   const servers = uniq([...state.servers, ...DEFAULT_SERVERS])
   const { url } = await upload(png, 'image/png', servers, sign)
   onStep?.('save')
-  const prev = await latest({ kinds: [EMOJI_SET], '#d': [APP_SET_D] })
+  // 読み直して取れなくても、手元にあるセットに当てる（ほかのタグを落とさないように）
+  const prev = (await latest({ kinds: [EMOJI_SET], '#d': [d] })) ?? state.sets.find((s) => s.d === d)?.event ?? null
+  if (!prev && d !== APP_SET_D) throw new Error('no set')
   const emoji = { shortcode, url }
-  await signAndSend(withEmoji(prev, APP_SET_D, emoji))
+  await signAndSend(withEmoji(prev, d, emoji))
+  if (d !== APP_SET_D) return emoji
   const coord = appSetCoord()
   if (!isListed(coord)) {
     try {
@@ -287,6 +293,13 @@ export async function addEmoji(png: Uint8Array, shortcode: string, onStep?: (s: 
     }
   }
   return emoji
+}
+
+/** 絵文字を足せる自分のセット（「自分の絵文字」を先に）。まだ「自分の絵文字」がなければ、それも選べる。 */
+export function ownSets(): { d: string; title: string }[] {
+  const out = state.sets.map((s) => ({ d: s.d, title: s.d === APP_SET_D ? '自分の絵文字' : s.title }))
+  if (!out.some((s) => s.d === APP_SET_D)) out.unshift({ d: APP_SET_D, title: '自分の絵文字' })
+  return out
 }
 
 export async function removeEmoji(set: EmojiSet, shortcode: string) {
