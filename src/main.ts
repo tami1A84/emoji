@@ -43,16 +43,16 @@ function menu(anchor: HTMLElement) {
   ])
 }
 
-async function saveBackup() {
+function saveBackup() {
   const info = backupCurrent()
   if (!info) return errorSheet('保存できませんでした。もう一度お試しください。')
   const name = `emoji-backup-${shortNpub(info.pubkey).replace('…', '-')}.json`
   const blob = new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' })
   const file = new File([blob], name, { type: 'application/json' })
   try {
-    await saveFile(file)
-  } catch (e) {
-    if ((e as { name?: string })?.name !== 'AbortError') errorSheet('保存できませんでした。もう一度お試しください。')
+    saveFile(file)
+  } catch {
+    errorSheet('保存できませんでした。もう一度お試しください。')
   }
 }
 
