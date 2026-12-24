@@ -2,7 +2,7 @@
 
 import './app.css'
 import { backupCurrent, currentPubkey, signOut } from './lib/keys'
-import { h, replaceChildren } from './lib/dom'
+import { h, replaceChildren, saveFile } from './lib/dom'
 import { npub, shortNpub } from './lib/format'
 import { followKeyboard } from './lib/keyboard'
 import { forget, load, refreshIfStale, start, state, subscribe } from './lib/store'
@@ -50,12 +50,7 @@ async function saveBackup() {
   const blob = new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' })
   const file = new File([blob], name, { type: 'application/json' })
   try {
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] })
-    else {
-      const url = URL.createObjectURL(blob)
-      h('a', { href: url, download: name }).click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    }
+    await saveFile(file)
   } catch (e) {
     if ((e as { name?: string })?.name !== 'AbortError') errorSheet('保存できませんでした。もう一度お試しください。')
   }
