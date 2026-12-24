@@ -11,7 +11,7 @@ export type Place = { kind: 'own'; set: EmojiSet } | { kind: 'listed'; set: Emoj
 
 export interface HomeHandlers {
   open: (place: Place, emoji: Emoji) => void
-  make: () => void
+  make: (d?: string) => void
   find: () => void
   menu: (anchor: HTMLElement) => void
 }
@@ -44,6 +44,19 @@ function reactionSwitch(set: EmojiSet): HTMLElement {
   return h('label', { class: 'reaction-toggle' }, h('span', {}, 'リアクション'), sw)
 }
 
+/** 自分のセットの最後のます：このセットに絵文字を足す。 */
+function addTile(set: EmojiSet, onAdd: (d: string) => void): HTMLElement {
+  return h(
+    'li',
+    {},
+    button(
+      { class: 'tile add-tile', 'aria-label': `${set.d === APP_SET_D ? '自分の絵文字' : set.title}に追加`, onclick: () => onAdd(set.d) },
+      h('span', { class: 'stage' }, icon('plus')),
+      h('span', { class: 'tile-name' }, '追加'),
+    ),
+  )
+}
+
 function section(title: string, emojis: Emoji[], place: Place, handlers: HomeHandlers, first: boolean, toggle: HTMLElement | null): HTMLElement {
   return h(
     'section',
@@ -63,6 +76,7 @@ function section(title: string, emojis: Emoji[], place: Place, handlers: HomeHan
           ),
         ),
       ),
+      place.kind === 'own' ? addTile(place.set, (d) => handlers.make(d)) : null,
     ),
   )
 }

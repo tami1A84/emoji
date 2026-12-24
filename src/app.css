@@ -817,3 +817,29 @@ body[data-screen='home'] #app {
 .add-set:disabled {
   color: var(--label-secondary);
 }
+
+/* ── セットに足す（pattern.home・pattern.maker） ── */
+.add-tile .stage {
+  background: var(--fill-quiet);
+  color: var(--label-secondary);
+}
+.add-tile:active .stage {
+  background: var(--fill-quiet);
+  opacity: 0.6;
+}
+.add-tile .stage .icon {
+  width: 40%;
+  height: 40%;
+}
+.set-row .set-select {
+  min-width: 0;
+  max-width: 60%;
+  min-height: var(--hit-min);
+  border: 0;
+  background: transparent;
+  color: var(--action);
+  font: var(--text-body);
+  font-size: max(1rem, var(--input-text-min));
+  text-align: end;
+  text-align-last: end;
+}
