@@ -5,7 +5,7 @@ import { button, h } from '../lib/dom'
 import { followedSets, namesOf, parseRef, resolveRef, savedFollowed, saveFollowed, type Found } from '../lib/discover'
 import { icon } from '../lib/icons'
 import type { Emoji, EmojiSet } from '../lib/nip30'
-import { addListedEmoji, addSet, isAdded, isListed, readRelays, state } from '../lib/store'
+import { addListedEmoji, addSet, isAdded, isBlocked, isListed, openBlocks, readRelays, state, subscribe } from '../lib/store'
 import { errorSheet, isUserCancel, openSheet } from './common'
 import { tileImage } from './home'
 
@@ -84,6 +84,7 @@ function openAdd(emoji: Emoji) {
 }
 
 export function openFind() {
+  openBlocks()
   const s = openSheet({ title: 'さがす', class: 'find' })
   const input = h('input', {
     class: 'field',
@@ -100,23 +101,36 @@ export function openFind() {
   s.body.append(h('div', { class: 'find-bar' }, input, paste), results)
 
   let turn = 0
+  /** ブロックの一覧が開いたら描き直す */
+  let again = () => {}
+  const off = subscribe(() => again())
+  void s.closed.then(off)
   const status = (text: string) => results.replaceChildren(h('p', { class: 'footnote' }, text))
 
   /** keep に自分の鍵を渡すと、前回の内容をすぐ出してから読み直す。 */
   async function show(load: () => Promise<Found>, keep: string | null = null) {
     const mine = ++turn
+    again = () => {}
     const saved = keep ? savedFollowed(keep) : null
     const names = saved?.names ?? new Map<string, string>()
+    const ids = (sets: EmojiSet[]) => sets.map((x) => x.event.id).join()
     const label = () => {
       for (const el of results.querySelectorAll<HTMLElement>('.set-author')) el.textContent = names.get(el.dataset.pubkey ?? '') ?? ''
     }
-    const render = (found: Found) => {
+    const render = (all: Found) => {
+      // フォローしている人の並びだけ。リンクを貼ったときは、選んで開いた先なのでそのまま見せる
+      const sets = keep ? all.sets.filter((x) => !isBlocked(x.event.pubkey)) : all.sets
+      const found = { ...all, sets }
+      const shown = ids(sets)
+      again = () => {
+        if (mine === turn && keep && shown !== ids(all.sets.filter((x) => !isBlocked(x.event.pubkey)))) render(all)
+      }
+      if (!found.sets.length && !found.post.length) return status('見つかりませんでした。')
       const parts: HTMLElement[] = found.sets.map(setSection)
       if (found.post.length) parts.push(h('section', { class: 'set', 'aria-label': '投稿の絵文字' }, h('div', { class: 'set-head' }, h('h2', {}, '投稿の絵文字')), grid(found.post)))
       results.replaceChildren(...parts)
       label()
     }
-    const ids = (sets: EmojiSet[]) => sets.map((x) => x.event.id).join()
     if (saved?.sets.length) render({ sets: saved.sets, post: [] })
     else status('さがしています')
     const found = await load()

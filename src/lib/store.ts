@@ -2,8 +2,9 @@
 
 import type { Event, EventTemplate } from 'nostr-tools'
 import { DEFAULT_SERVERS, upload } from './blossom'
+import { BLOCKS_KIND, BlockBook } from './blocks'
 import { forgetFollowed } from './discover'
-import { sign } from './keys'
+import { openOwn, sign } from './keys'
 import {
   APP_SET_D,
   coordOf,
@@ -64,6 +65,19 @@ const uniq = (xs: string[]) => [...new Set(xs)]
 export const readRelays = () => uniq([...state.write, ...state.read, FALLBACK]).slice(0, 12)
 export const writeRelays = () => uniq([...state.write, FALLBACK]).slice(0, 10)
 
+// ── ブロックした人（@twig のアプリで共通の一覧。読むだけ） ──────────
+// 人が出るのは「さがす」だけなので、開くのもそこを押したときだけ
+const blocks = new BlockBook('emoji', (payload) => openOwn(payload), emit, false)
+export const isBlocked = (pubkey: string) => blocks.has(pubkey)
+let askedFor = ''
+
+/** 「さがす」を押した処理の中で呼ぶ。一覧が変わっていれば、1回だけ Face ID を出して開く。 */
+export function openBlocks() {
+  if (!blocks.locked || askedFor === blocks.list.sealed) return
+  askedFor = blocks.list.sealed
+  void blocks.open().catch(() => {})
+}
+
 // ── 端末の保存（鍵ごと） ─────────────────────
 const CACHE = (pk: string) => `emoji:cache:${pk}`
 let raw: Event[] = []
@@ -90,6 +104,8 @@ function loadCache(pk: string): Event[] {
 
 export function forget(pk: string) {
   forgetFollowed(pk)
+  blocks.forget(pk)
+  askedFor = ''
   try {
     localStorage.removeItem(CACHE(pk))
   } catch {
@@ -138,6 +154,7 @@ let lastLoad = 0
 
 export function start(pk: string) {
   state.me = pk
+  blocks.start(pk)
   raw = []
   others = []
   state.listed = []
@@ -150,8 +167,13 @@ export async function load() {
   lastLoad = Date.now()
   absorb(await query(AGGREGATORS, { kinds: [10002], authors: [me] }, 4000))
   if (state.me !== me) return
-  absorb(await query(readRelays(), { kinds: [EMOJI_SET, EMOJI_LIST, SERVER_LIST], authors: [me], limit: 200 }, 6000))
+  const [mine, blocked] = await Promise.all([
+    query(readRelays(), { kinds: [EMOJI_SET, EMOJI_LIST, SERVER_LIST], authors: [me], limit: 200 }, 6000),
+    query(readRelays(), { kinds: [BLOCKS_KIND], authors: [me] }, 5000),
+  ])
   if (state.me !== me) return
+  absorb(mine)
+  blocks.take(blocked.filter(isValidEvent))
   await loadListed()
   if (state.me !== me) return
   state.loaded = true
