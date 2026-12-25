@@ -2,6 +2,7 @@
 
 import type { Event, EventTemplate } from 'nostr-tools'
 import { DEFAULT_SERVERS, upload } from './blossom'
+import { forgetFollowed } from './discover'
 import { sign } from './keys'
 import {
   APP_SET_D,
@@ -88,6 +89,7 @@ function loadCache(pk: string): Event[] {
 }
 
 export function forget(pk: string) {
+  forgetFollowed(pk)
   try {
     localStorage.removeItem(CACHE(pk))
   } catch {

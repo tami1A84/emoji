@@ -2,7 +2,7 @@
 // セットは「追加」でリアクションに入れ、絵文字は押して1つずつ追加する。
 
 import { button, h } from '../lib/dom'
-import { followedSets, namesOf, parseRef, resolveRef, type Found } from '../lib/discover'
+import { followedSets, namesOf, parseRef, resolveRef, savedFollowed, saveFollowed, type Found } from '../lib/discover'
 import { icon } from '../lib/icons'
 import type { Emoji, EmojiSet } from '../lib/nip30'
 import { addListedEmoji, addSet, isAdded, isListed, readRelays, state } from '../lib/store'
@@ -102,21 +102,40 @@ export function openFind() {
   let turn = 0
   const status = (text: string) => results.replaceChildren(h('p', { class: 'footnote' }, text))
 
-  async function show(load: () => Promise<Found>) {
+  /** keep に自分の鍵を渡すと、前回の内容をすぐ出してから読み直す。 */
+  async function show(load: () => Promise<Found>, keep: string | null = null) {
     const mine = ++turn
-    status('さがしています')
+    const saved = keep ? savedFollowed(keep) : null
+    const names = saved?.names ?? new Map<string, string>()
+    const label = () => {
+      for (const el of results.querySelectorAll<HTMLElement>('.set-author')) el.textContent = names.get(el.dataset.pubkey ?? '') ?? ''
+    }
+    const render = (found: Found) => {
+      const parts: HTMLElement[] = found.sets.map(setSection)
+      if (found.post.length) parts.push(h('section', { class: 'set', 'aria-label': '投稿の絵文字' }, h('div', { class: 'set-head' }, h('h2', {}, '投稿の絵文字')), grid(found.post)))
+      results.replaceChildren(...parts)
+      label()
+    }
+    const ids = (sets: EmojiSet[]) => sets.map((x) => x.event.id).join()
+    if (saved?.sets.length) render({ sets: saved.sets, post: [] })
+    else status('さがしています')
     const found = await load()
     if (mine !== turn) return
-    const parts: HTMLElement[] = found.sets.map(setSection)
-    if (found.post.length) parts.push(h('section', { class: 'set', 'aria-label': '投稿の絵文字' }, h('div', { class: 'set-head' }, h('h2', {}, '投稿の絵文字')), grid(found.post)))
-    if (!parts.length) return status('見つかりませんでした。')
-    results.replaceChildren(...parts)
-    const names = await namesOf(found.sets.map((x) => x.event.pubkey))
+    if (!found.sets.length && !found.post.length) {
+      // 読み直しが空だったら、前回の内容を残す
+      if (!saved?.sets.length) status('見つかりませんでした。')
+      return
+    }
+    // 中身が同じなら描き直さない
+    if (!saved?.sets.length || ids(saved.sets) !== ids(found.sets)) render(found)
+    const fresh = await namesOf(found.sets.map((x) => x.event.pubkey))
     if (mine !== turn) return
-    for (const el of results.querySelectorAll<HTMLElement>('.set-author')) el.textContent = names.get(el.dataset.pubkey ?? '') ?? ''
+    for (const [k, v] of fresh) names.set(k, v)
+    label()
+    if (keep) saveFollowed(keep, found.sets, names)
   }
 
-  const follows = () => show(async () => ({ sets: state.me ? await followedSets(state.me, readRelays()) : [], post: [] }))
+  const follows = () => show(async () => ({ sets: state.me ? await followedSets(state.me, readRelays()) : [], post: [] }), state.me)
 
   function onText() {
     const text = input.value.trim()

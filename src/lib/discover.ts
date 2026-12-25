@@ -110,6 +110,47 @@ export async function followedSets(me: string, relays: string[]): Promise<EmojiS
   return newestSets(got.flat().filter((e) => follows.includes(e.pubkey)), me)
 }
 
+// ── 前回のフォローしている人のセット ──
+// さがすシートを開いたらすぐ出して、裏で読み直す。表示を速くするためだけで、書き込みの元にしない。鍵ごと。サインアウトで消す。
+
+const SAVED = (me: string) => `emoji:found:${me}`
+const MAX_SAVED = 500_000
+
+export function savedFollowed(me: string): { sets: EmojiSet[]; names: Map<string, string> } {
+  try {
+    const v = JSON.parse(localStorage.getItem(SAVED(me)) ?? 'null') as { events?: unknown; names?: unknown } | null
+    const events = Array.isArray(v?.events) ? (v.events as Event[]) : []
+    const names = Array.isArray(v?.names) ? (v.names as unknown[]) : []
+    const pairs = names.filter((x): x is [string, string] => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string')
+    return { sets: newestSets(events, me), names: new Map(pairs) }
+  } catch {
+    return { sets: [], names: new Map() }
+  }
+}
+
+export function saveFollowed(me: string, sets: EmojiSet[], names: Map<string, string>) {
+  const events: Event[] = []
+  let size = 0
+  for (const s of sets) {
+    size += JSON.stringify(s.event).length
+    if (size > MAX_SAVED) break
+    events.push(s.event)
+  }
+  try {
+    localStorage.setItem(SAVED(me), JSON.stringify({ events, names: [...names] }))
+  } catch {
+    /* いっぱいなら保存しない（次に読み直す） */
+  }
+}
+
+export function forgetFollowed(me: string) {
+  try {
+    localStorage.removeItem(SAVED(me))
+  } catch {
+    /* 消せなくても、次に読み直して上書きする */
+  }
+}
+
 /** 貼り付けたリンクの先。 */
 export async function resolveRef(ref: Ref, relays: string[]): Promise<Found> {
   const where = uniq([...ref.relays, ...relays, ...AGGREGATORS.slice(0, 2)])
