@@ -1,0 +1,193 @@
+/* パソコンの画面（foundation.desktop）。ぜんぶをこの media の中に書き、マウスやトラックパッドで使う画面にだけ効かせる。
+   iPhone と iPad には当たらない。色・角丸・余白・時間は、app.css と同じく tokens.css の名前だけで書く。
+   html の data-desk が two なら2列（左にセットの名前、右に絵文字）、three なら右に選んだ絵文字の列が加わる */
+
+@media (hover: hover) and (pointer: fine) {
+  html {
+    /* シートを開いたとき、スクロールバーの分だけ横にずれないように */
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--label-tertiary) transparent;
+  }
+
+  /* ── 重ねたとき・選んでいるとき：面と縁だけで示す ── */
+
+  .side-item:hover,
+  .menu-item:hover,
+  .round:hover,
+  .text-button:not(:disabled):hover {
+    background: var(--fill-quiet);
+  }
+
+  .side-item[aria-current],
+  .copy-row:hover,
+  .secondary:not(:disabled):hover,
+  .add-tile:hover .stage {
+    background: var(--surface-pressed);
+  }
+
+  .text-button:hover {
+    border-radius: var(--radius-control);
+  }
+
+  .primary:not(:disabled, .destructive):hover,
+  .make-button:hover {
+    background: var(--tint-pressed);
+  }
+
+  .glass-button:not(:disabled):hover {
+    background: var(--glass-fallback);
+  }
+
+  /* 台の色は変えずに、アイコンの空色の縁で応える */
+  .tile:not(.add-tile):hover .stage {
+    box-shadow: inset 0 0 0 var(--focus-width) var(--stage-strong);
+  }
+
+  .tile[aria-current] .stage {
+    box-shadow: inset 0 0 0 var(--focus-width) var(--label);
+  }
+
+  .tile[aria-current] .tile-name {
+    color: var(--label);
+  }
+
+  .segment[aria-checked='false']:hover {
+    color: var(--label);
+  }
+
+  .swatch:hover::before {
+    opacity: 0.88;
+  }
+
+  .side-item:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  /* 押しても、縮めない */
+  .glass-button:active,
+  .make-button:active,
+  .tile:active {
+    transform: none;
+  }
+
+  /* ── シート：下からではなく、画面の中央に出す ── */
+
+  dialog.sheet {
+    inset: 0;
+    width: min(var(--dialog), calc(100% - 2 * var(--gap-lg)));
+    height: fit-content;
+    max-height: calc(100dvh - 2 * var(--gap-lg));
+    margin: auto;
+    border-radius: var(--radius-surface);
+    scrollbar-width: thin;
+  }
+
+  /* さがす：絵文字を見比べるので、広く、中身が届いても大きさを変えない */
+  dialog.sheet.find {
+    width: min(var(--content-max), calc(100% - 2 * var(--gap-lg)));
+    height: calc(100dvh - 2 * var(--gap-lg));
+  }
+
+  /* 出るときは、動かさずに、濃くなるだけ */
+  @starting-style {
+    dialog.sheet[open] {
+      transform: none;
+    }
+  }
+
+  /* ── 列 ── */
+
+  .side,
+  .pane-detail {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    z-index: 11;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .side {
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    width: var(--pane-side);
+    padding: var(--gap-sm);
+    border-right: var(--hairline) solid var(--separator);
+    background: var(--bg-side);
+  }
+
+  .side-item {
+    flex: none;
+    min-height: var(--hit-min);
+    padding: 0 var(--gap-md);
+    border-radius: var(--radius-row);
+    overflow: hidden;
+    text-align: left;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .pane-detail {
+    right: 0;
+    width: var(--pane-detail);
+    padding: 0 var(--gap-lg) var(--gap-lg);
+    border-left: var(--hairline) solid var(--separator);
+    background: var(--bg);
+  }
+
+  .pane-empty {
+    display: grid;
+    place-content: center;
+    height: 100%;
+    color: var(--label-secondary);
+  }
+
+  html[data-desk] #app {
+    margin-left: var(--pane-side);
+  }
+
+  html[data-desk='three'] #app {
+    margin-right: var(--pane-detail);
+  }
+
+  /* ── 真ん中：見出しと操作を1行にまとめ、上に留める ── */
+
+  html[data-desk] body[data-screen='home'] #app {
+    padding-bottom: var(--gap-xl);
+  }
+
+  html[data-desk] .topbar-right {
+    margin-right: calc(var(--make-width) + var(--gap-sm));
+  }
+
+  html[data-desk] .dock {
+    inset: 0 0 auto auto;
+    padding: var(--gap-sm) var(--inset-page) 0 0;
+  }
+
+  html[data-desk='three'] .dock {
+    right: var(--pane-detail);
+  }
+
+  html[data-desk] .make-button {
+    justify-content: center;
+    width: var(--make-width);
+    padding: 0;
+  }
+
+  html[data-desk] .large-title {
+    margin-top: calc((var(--glass-size) + var(--gap-sm)) * -1);
+    line-height: var(--glass-size);
+  }
+
+  /* 左で1つのセットを選んだときも、先頭のすき間をそろえる */
+  html[data-desk] .set + .set {
+    margin-top: 0;
+  }
+
+  html[data-desk] .set:not([hidden]) ~ .set:not([hidden]) {
+    margin-top: var(--gap-xl);
+  }
+}

@@ -1,6 +1,7 @@
 // 絵文字のシート（pattern.emoji）。大きく見る、名前をコピー、画像をコピー、共有、削除（自分のセット）・リストから外す。
 
 import { button, h } from '../lib/dom'
+import { tip } from '../lib/desk'
 import { icon } from '../lib/icons'
 import type { Emoji } from '../lib/nip30'
 import { removeEmoji, removeListedEmoji } from '../lib/store'
@@ -22,7 +23,28 @@ function extOf(type: string): string {
 
 export function openDetail(place: Place, emoji: Emoji) {
   const s = openSheet({ title: `:${emoji.shortcode}:`, class: 'detail' })
+  s.body.append(...detailParts(place, emoji, s.close))
+}
 
+/** パソコンの広いウインドウで、右の列に出す形。中身はシートと同じ。 */
+export function detailPane(place: Place, emoji: Emoji, close: () => void): HTMLElement[] {
+  return [
+    h(
+      'div',
+      { class: 'sheet-head' },
+      h('span', { class: 'title' }, `:${emoji.shortcode}:`),
+      button({ class: 'round quiet', 'aria-label': '閉じる', title: tip('閉じる', 'Esc'), onclick: close }, icon('close')),
+    ),
+    h('div', { class: 'sheet-body' }, detailParts(place, emoji, close)),
+  ]
+}
+
+/** 同じ場所の絵文字か（読み直すと、セットは別のものになる）。 */
+export function samePlace(a: Place, b: Place): boolean {
+  return a.kind === 'list' || b.kind === 'list' ? a.kind === b.kind : a.set.coord === b.set.coord
+}
+
+function detailParts(place: Place, emoji: Emoji, close: () => void): HTMLElement[] {
   const codeRow = button({ class: 'copy-row', 'aria-label': '名前をコピー' }, h('span', { class: 'mono' }, `:${emoji.shortcode}:`), icon('copy'))
   codeRow.addEventListener('click', () => void copyNear(codeRow, `:${emoji.shortcode}:`))
 
@@ -68,7 +90,7 @@ export function openDetail(place: Place, emoji: Emoji) {
       try {
         if (place.kind === 'own') await removeEmoji(place.set, emoji.shortcode)
         else await removeListedEmoji(emoji.shortcode)
-        s.close()
+        close()
       } catch (e) {
         if (!isUserCancel(e)) errorSheet(own ? '削除できませんでした。もう一度お試しください。' : '外せませんでした。もう一度お試しください。')
       }
@@ -76,11 +98,11 @@ export function openDetail(place: Place, emoji: Emoji) {
     del = b
   }
 
-  s.body.append(
+  return [
     h('div', { class: 'stage detail-stage' }, tileImage(emoji, true)),
     h('div', { class: 'group' }, codeRow, copyImage, share),
     ...(del ? [del] : []),
-  )
+  ]
 }
 
 /** GIF や WebP を PNG にする（貼り付ける先が読めるように）。動きは最初の1枚。 */

@@ -291,6 +291,18 @@ export function openMaker(onAdded: (emoji: Emoji) => void, startSet = APP_SET_D)
   stage.addEventListener('pointerup', end)
   stage.addEventListener('pointercancel', end)
 
+  // パソコンでは、ホイールか、トラックパッドで拡大する（2本の指で台を広げる代わり）
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      if (!picture) return
+      e.preventDefault()
+      view = { ...view, zoom: clamp(view.zoom * Math.exp(-e.deltaY / 500), 0.4, 6) }
+      paint()
+    },
+    { passive: false },
+  )
+
   // ── 描く ───────────────────────────
   let frame = 0
   function paint() {

@@ -18,7 +18,7 @@ function grid(emojis: Emoji[]): HTMLElement {
         'li',
         {},
         button(
-          { class: 'tile', 'aria-label': em.shortcode, onclick: () => openAdd(em) },
+          { class: 'tile', 'aria-label': em.shortcode, title: em.shortcode, onclick: () => openAdd(em) },
           h('span', { class: 'stage' }, tileImage(em)),
           h('span', { class: 'tile-name' }, em.shortcode),
         ),
@@ -96,7 +96,7 @@ export function openFind() {
     spellcheck: 'false',
     'aria-label': 'リンク',
   }) as HTMLInputElement
-  const paste = button({ class: 'round quiet', 'aria-label': '貼り付け' }, icon('paste'))
+  const paste = button({ class: 'round quiet', 'aria-label': '貼り付け', title: '貼り付け' }, icon('paste'))
   const results = h('div', { class: 'find-results', 'aria-live': 'polite' })
   s.body.append(h('div', { class: 'find-bar' }, input, paste), results)
 

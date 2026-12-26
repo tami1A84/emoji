@@ -1,6 +1,7 @@
 // 一覧の画面（pattern.home）。自分のセット、登録しているほかの人のセット、リストの絵文字を、空色の台に並べる。上に「さがす」、下に「つくる」。
 
 import { button, h } from '../lib/dom'
+import { tip } from '../lib/desk'
 import { icon } from '../lib/icons'
 import { APP_SET_D, type Emoji, type EmojiSet } from '../lib/nip30'
 import { isShown, isSwitching, setListed, state } from '../lib/store'
@@ -10,7 +11,9 @@ import { errorSheet, isUserCancel } from './common'
 export type Place = { kind: 'own'; set: EmojiSet } | { kind: 'listed'; set: EmojiSet } | { kind: 'list' }
 
 export interface HomeHandlers {
-  open: (place: Place, emoji: Emoji) => void
+  open: (place: Place, emoji: Emoji, tile: HTMLElement) => void
+  /** 右の列に出している絵文字か（パソコンだけ） */
+  isPicked?: (place: Place, emoji: Emoji) => boolean
   make: (d?: string) => void
   find: () => void
   menu: (anchor: HTMLElement) => void
@@ -50,7 +53,7 @@ function addTile(set: EmojiSet, onAdd: (d: string) => void): HTMLElement {
     'li',
     {},
     button(
-      { class: 'tile add-tile', 'aria-label': `${set.d === APP_SET_D ? '自分の絵文字' : set.title}に追加`, onclick: () => onAdd(set.d) },
+      { class: 'tile add-tile', 'aria-label': `${set.d === APP_SET_D ? '自分の絵文字' : set.title}に追加`, title: '追加', onclick: () => onAdd(set.d) },
       h('span', { class: 'stage' }, icon('plus')),
       h('span', { class: 'tile-name' }, '追加'),
     ),
@@ -70,7 +73,7 @@ function section(title: string, emojis: Emoji[], place: Place, handlers: HomeHan
           'li',
           {},
           button(
-            { class: 'tile', 'aria-label': em.shortcode, onclick: () => handlers.open(place, em) },
+            { class: 'tile', 'aria-label': em.shortcode, title: em.shortcode, 'aria-current': handlers.isPicked?.(place, em) ? 'true' : null, onclick: (e: Event) => handlers.open(place, em, e.currentTarget as HTMLElement) },
             h('span', { class: 'stage' }, tileImage(em, first && i < 12)),
             h('span', { class: 'tile-name' }, em.shortcode),
           ),
@@ -82,9 +85,9 @@ function section(title: string, emojis: Emoji[], place: Place, handlers: HomeHan
 }
 
 export function homeScreen(handlers: HomeHandlers): HTMLElement {
-  const more = button({ class: 'glass-button', 'aria-label': 'その他' }, icon('more'))
+  const more = button({ class: 'glass-button', 'aria-label': 'その他', title: 'その他' }, icon('more'))
   more.addEventListener('click', () => handlers.menu(more))
-  const find = button({ class: 'glass-button', 'aria-label': 'さがす', onclick: handlers.find }, icon('search'))
+  const find = button({ class: 'glass-button', 'aria-label': 'さがす', title: tip('さがす', '/'), onclick: handlers.find }, icon('search'))
   const sections: HTMLElement[] = []
   for (const s of state.sets.filter((x) => x.emojis.length))
     sections.push(section(s.d === APP_SET_D ? '自分の絵文字' : s.title, s.emojis, { kind: 'own', set: s }, handlers, !sections.length, reactionSwitch(s)))
@@ -105,6 +108,6 @@ export function makeDock(onMake: () => void): HTMLElement {
   return h(
     'nav',
     { class: 'dock', 'aria-label': '絵文字の操作' },
-    button({ class: 'make-button', onclick: onMake }, icon('sparkle'), h('span', {}, 'つくる')),
+    button({ class: 'make-button', title: tip('つくる', 'N'), onclick: onMake }, icon('sparkle'), h('span', {}, 'つくる')),
   )
 }
