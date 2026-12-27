@@ -17,6 +17,7 @@ import { sideNav } from './ui/side'
 import { openFind } from './ui/find'
 import { openMaker } from './ui/maker'
 import { openMenu } from './ui/menu'
+import { followSigner } from './ui/other-signin'
 import { signinScreen } from './ui/signin'
 
 const app = document.getElementById('app')!
@@ -106,7 +107,8 @@ function make(d?: string) {
 function menu(anchor: HTMLElement) {
   openMenu(anchor, [
     { label: 'Nostr IDをコピー', icon: 'copy', onSelect: () => void copyNear(anchor, npub(state.me!)) },
-    { label: 'バックアップを保存', onSelect: () => void saveBackup(), separated: true },
+    // 隠した入り口から入っているときは、この端末に鍵がない
+    ...(backupCurrent() ? [{ label: 'バックアップを保存', onSelect: () => void saveBackup(), separated: true }] : []),
     { label: 'サインアウト', onSelect: () => void onSignOut() },
   ])
 }
@@ -164,6 +166,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 followKeyboard()
+followSigner()
 
 onDeskChange(() => state.me && render())
 startShortcuts({

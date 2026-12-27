@@ -21,6 +21,6 @@ npx @design-intelligence/ghost pull <当てはまるID…>
 - 署名して公開するのは「追加」「削除」「リアクション」の切り替えからだけです。自動で公開しません。
 - 画像は端末のキャンバスでつくるだけです。OS の絵文字の字形を描いて公開しないでください（`flow.make`）。
 - @twig の家族で共通にする部品と決まりは `.ghost/foundation.family.md`（家族のアプリと同じ文）にあります。
-  共通部品のコピー（`src/lib/keys.ts`・`src/lib/dom.ts`・`src/lib/keyboard.ts`・`src/lib/relays.ts`・`src/ui/signin.ts`・`src/ui/common.ts`・`src/ui/menu.ts`）を直すときは、同じ部品を持つアプリのコピーも同じに直してください。
+  共通部品のコピー（`src/lib/keys.ts`・`src/lib/signer.ts`・`src/lib/dom.ts`・`src/lib/keyboard.ts`・`src/lib/relays.ts`・`src/ui/signin.ts`・`src/ui/other-signin.ts`・`src/ui/common.ts`・`src/ui/menu.ts`）を直すときは、同じ部品を持つアプリのコピーも同じに直してください。
 - ガイドに書かれていない、鍵・署名・公開する書き込みの種類と公開先・画像の置き場所・新しい画面に関わる判断は、実装する前に人間に確認してください。
 - パソコン（マウスとキーボード）での画面は `.ghost/foundation.desktop.md`。9つのアプリで同じ決まり（前半）と、このアプリの分け方（最後の節）がある。左にセットの名前、真ん中に絵文字、広いウインドウでは右に選んだ絵文字を並べる（`src/main.ts` の `arrange`）、キーは `src/lib/shortcuts.ts`。スタイルは `src/desktop.css` だけに書き、ぜんぶを `(hover: hover) and (pointer: fine)` の中に入れる。iPhone の画面は変えない（オーナーの依頼、2026-12-26）。
