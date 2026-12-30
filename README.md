@@ -27,7 +27,7 @@ python3 scripts/build-icons.py  # アイコンを書き出し直す（Pillow が
 - `src/lib/keys.ts` — Nosskey（パスキー）。署名はすべて `NosskeyManager` を通す。
 - `src/lib/signer.ts` — 隠した入り口（Nostr Login と NIP-07 の拡張機能）。署名・暗号化・復号を、そちらに頼む。
 - `src/ui/` — 一覧、つくる画面、さがすシート、絵文字のシート、初回の画面。
-- `public/icons/` — `.ghost/materials/app-icon-square.jpg`・`app-icon-maskable.jpg` から `python3 scripts/build-icons.py` で書き出したアイコン（`art-*.png` はアプリの中で見せる元の絵）。
+- `public/icons/` — `.ghost/materials/app-icon-square.jpg`・`app-icon-maskable.jpg` から `python3 scripts/build-icons.py` で書き出したアイコン（`art-*` はアプリの中で見せる元の絵）。
 
 ## ライセンス
 
