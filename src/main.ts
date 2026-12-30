@@ -3,6 +3,7 @@
 import './app.css'
 import './desktop.css'
 import { backupCurrent, currentPubkey, signOut } from './lib/keys'
+import { watchOtherTabs } from './lib/other-tab'
 import { h, replaceChildren, saveFile } from './lib/dom'
 import { npub, shortNpub } from './lib/format'
 import type { Emoji } from './lib/nip30'
@@ -167,6 +168,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 followKeyboard()
 followSigner()
+watchOtherTabs(currentPubkey)
 
 onDeskChange(() => state.me && render())
 startShortcuts({
